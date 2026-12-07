@@ -13,6 +13,12 @@ docs/            # 개발 전달 문서(PDF)
 CONTRACT.md      # 프론트/백엔드/AI 간 API 주소·데이터 형식 규약
 ```
 
+## GitHub Flow
+- main은 직접 push 안 하고 항상 실행되는 상태로 두기
+- 기능마다 파트/기능 브랜치 만들어서 자기 파트 폴더만 작업 (예: ai/timetable, fe/write-screen, be/chat)
+- 끝나면 PR 올리고 한 명 확인 후 main에 머지, 머지한 브랜치는 삭제
+- README·CONTRACT 같은 공용 파일도 브랜치 만들어서 PR로 수정
+
 ## 로컬 실행
 
 (작성 예정)
