@@ -6,7 +6,7 @@
 ## 0. 공통
 
 - 프론트는 AI 서버를 직접 호출하지 않음. 항상 **프론트 → 백엔드 → AI 서버**.
-- JSON, 필드 이름은 snake_case (`post_id`, `image_url`)
+- JSON, 필드 이름은 camelCase (`postId`, `imageUrl`)
 - 요일 `MON`~`SUN`, 시간 `"HH:MM"`(24시간제), 날짜·시각 ISO 8601
 - 오류 응답:
 ```
@@ -40,7 +40,7 @@
 
 ### `POST /ai/timetable/parse` — 시간표 인식
 ```
-요청: { image_url: string }
+요청: { imageUrl: string }
 응답: { classes: [ { day: "MON", start: "09:00", end: "10:15", title: string, room: string | null } ] }
 ```
 - 시간표가 아닌 이미지면 `NOT_TIMETABLE` 오류
@@ -48,8 +48,8 @@
 
 ### `POST /ai/embed` — 글 벡터 (유사 글 매칭용)
 ```
-요청: { post_id: number, title: string, description: string, tags: string[] }
-응답: { post_id: number, vector: number[] }
+요청: { postId: number, title: string, description: string, tags: string[] }
+응답: { postId: number, vector: number[] }
 ```
 - 글 등록·수정 시 백엔드가 호출
 - 매칭: 백엔드가 먼저 거름(방향 반대, 거래 방식 겹침, `ON_SALE`, 캠퍼스) → 남은 글을 코사인 유사도 순 정렬 → 기준 점수 이상만 반환
@@ -58,10 +58,10 @@
 ### `POST /ai/post-analyze` — 태그·카테고리 추천 + 금지 품목 감지
 ```
 요청: { title: string, description: string }
-응답: { category: string, tags: string[], prohibited: boolean, prohibited_type: string | null, reason: string | null }
+응답: { category: string, tags: string[], prohibited: boolean, prohibitedType: string | null, reason: string | null }
 ```
 - 사진은 등록 때 올라가므로 보지 않음
-- `prohibited_type`은 1장의 금지 품목 값 중 하나
+- `prohibitedType`은 1장의 금지 품목 값 중 하나
 
 ## 5. 프론트: post-analyze 호출 시점
 
