@@ -23,7 +23,7 @@ CONTRACT.md      # 프론트/백엔드/AI 간 API 주소·데이터 형식 규�
 
 ### 프론트 (`frontend/`)
 
-Node.js v26, 휴대폰의 Expo Go 앱(또는 iOS 시뮬레이터 / Android 에뮬레이터)이 필요해요.
+Node.js v26, 휴대폰의 Expo Go 앱(또는 iOS 시뮬레이터 / Android 에뮬레이터) 필요.
 
 ```bash
 cd frontend

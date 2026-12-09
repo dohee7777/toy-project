@@ -1,8 +1,8 @@
 // 원본: design/tokens/theme.ts 를 복사한 파일.
-// 바뀐 점: typography의 fontFamily를 굵기별로 로드한 폰트 이름으로 바꾸고 fontWeight는 뺐어요.
+// 바뀐 점: typography의 fontFamily를 굵기별로 로드한 폰트 이름으로 바꾸고 fontWeight는 제거함.
 // (Android는 커스텀 폰트에 fontWeight를 주면 굵기가 섞이거나 기본 글꼴로 돌아갈 수 있어서
 //  굵기마다 따로 로드한 폰트 이름을 씁니다. 폰트 로드는 src/app/_layout.tsx)
-// 색·간격 등 다른 값을 바꿀 때는 design/ 원본과 Figma도 함께 맞춰 주세요.
+// 색·간격 등 다른 값을 바꿀 때는 design/ 원본과 Figma도 함께 맞출 것.
 
 // 수정마켓 디자인 토큰 (React Native / Expo)
 // 원본: Figma 변수와 텍스트 스타일. 값을 바꿀 때는 Figma 변수와 함께 바꿔 주세요.
@@ -198,7 +198,7 @@ export const radius = {
   full: 999,
 } as const;
 
-// src/app/_layout.tsx 의 useFonts 키와 같아야 해요.
+// src/app/_layout.tsx 의 useFonts 키와 같아야 함.
 export const fonts = {
   regular: "NotoSansKR_400Regular",
   medium: "NotoSansKR_500Medium",

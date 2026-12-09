@@ -1,4 +1,4 @@
-// 굵기별 경로로 import 해야 쓰는 3개 굵기만 번들에 들어가요 (패키지 루트에서 import 하면 9개 전부 포함)
+// 굵기별 경로로 import 해야 쓰는 3개 굵기만 번들에 포함 (패키지 루트에서 import 하면 9개 전부 포함)
 import { NotoSansKR_400Regular } from "@expo-google-fonts/noto-sans-kr/400Regular";
 import { NotoSansKR_500Medium } from "@expo-google-fonts/noto-sans-kr/500Medium";
 import { NotoSansKR_700Bold } from "@expo-google-fonts/noto-sans-kr/700Bold";

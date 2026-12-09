@@ -1,5 +1,5 @@
 // 백엔드 API 클라이언트
-// - 주소: EXPO_PUBLIC_API_URL (.env). 개발 서버는 ngrok 주소라 바뀔 수 있어요.
+// - 주소: EXPO_PUBLIC_API_URL (.env). 개발 서버는 ngrok 주소라 바뀔 수 있음.
 // - 응답 형식 (CONTRACT.md 0장)
 //   성공: { success: true, data }
 //   실패: { success: false, code, message }  → ApiError 로 throw, code 로 분기
