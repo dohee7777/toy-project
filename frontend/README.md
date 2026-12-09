@@ -52,12 +52,15 @@
 ```
 src/
   app/              화면(Expo Router, 파일 = 화면)
-    _layout.tsx     루트 레이아웃, Noto Sans KR 폰트 로드
+    _layout.tsx     루트 레이아웃, Noto Sans KR 폰트 로드, 토스트(ToastProvider)
+    ui-preview.tsx  공통 컴포넌트 미리보기 (개발 빌드에서만, 주소 /ui-preview)
     (tabs)/         하단 탭: 홈(index) · 검색(search) · 글쓰기(write) · 채팅(chat) · 마이(my)
   api/client.ts     백엔드 API 클라이언트
   assets/icons/     아이콘 SVG (design/icons 복사본)
   components/       공용 컴포넌트 (TabBar: Figma 하단 탭 바)
+    ui/             공통 UI 컴포넌트 (Figma 「컴포넌트」 섹션 기준)
   theme/theme.ts    디자인 토큰 (design/tokens/theme.ts 복사본)
+  theme/useColors.ts 라이트·다크 모드에 맞는 색 토큰을 돌려주는 훅
   types/svg.d.ts    SVG import 타입
 ```
 
@@ -72,6 +75,34 @@ import { colors, space, typography } from "@/theme/theme";
 const c = colors.light; // 다크 모드면 colors.dark
 <Text style={[typography.body116Regular, { color: c.text.primary }]}>안녕하세요</Text>
 ```
+
+컴포넌트 안에서는 `useColors()`로 현재 모드의 색 사용.
+
+```tsx
+import { useColors } from "@/theme/useColors";
+
+const c = useColors();
+```
+
+## 공통 컴포넌트
+
+`src/components/ui`에 Figma 「컴포넌트」 섹션의 공통 컴포넌트를 모아 둠. 라이트·다크 모드 모두 지원.
+개발 서버에서 `/ui-preview` 주소로 열면 전부 한 화면에서 확인 가능.
+
+```tsx
+import { AppBar, BottomCta, Input } from "@/components/ui";
+```
+
+| 묶음 | 컴포넌트 |
+|---|---|
+| 기본 | `Button` `Chip` `Badge` `Toggle` `Radio` `Checkbox` `Avatar` `Spinner` |
+| 입력 | `Input` `Textarea` `SearchBar` `CodeInput`(인증 코드 칸) |
+| 화면 뼈대 | `AppBar` `AppBarAction` `BottomCta` `ListRow` `CheckRow` `RadioRow` `SectionHeader` `Segmented` `TabRow`(화면 안 탭 줄) |
+| 겹쳐 뜨는 것 | `Dim` `Dialog` `Toast`·`useToast` `EmptyState` |
+
+- 토스트: 화면에서 `useToast().show("완료했어요", { bottomOffset })`. 탭 바나 하단 버튼이 있는 화면은 그 높이 + 16을 `bottomOffset`으로 전달
+- `AppBar`는 상단 안전 영역을 다루지 않음. 화면을 `SafeAreaView edges={["top"]}`로 감싸서 사용
+- 게시글 카드·채팅 말풍선처럼 한 화면에서만 쓰는 컴포넌트는 해당 화면 브랜치에서 추가
 
 ## 아이콘
 
