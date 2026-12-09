@@ -4,6 +4,7 @@ export { AppBar, AppBarAction } from "./AppBar";
 export { Avatar } from "./Avatar";
 export { Badge } from "./Badge";
 export { BottomCta } from "./BottomCta";
+export { BottomSheet } from "./BottomSheet";
 export { Button } from "./Button";
 export { Checkbox } from "./Checkbox";
 export { CheckRow } from "./CheckRow";

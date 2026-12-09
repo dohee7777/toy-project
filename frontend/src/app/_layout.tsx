@@ -7,7 +7,10 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 
+import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { ToastProvider } from "@/components/ui";
+import { ConnectionErrorScreen } from "@/features/auth/components/ConnectionErrorScreen";
+import { LoadingScreen } from "@/features/auth/components/LoadingScreen";
 
 // 폰트가 준비될 때까지 스플래시 화면을 유지
 SplashScreen.preventAutoHideAsync();
@@ -32,9 +35,32 @@ export default function RootLayout() {
 
   return (
     <ToastProvider>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)" />
-      </Stack>
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
     </ToastProvider>
+  );
+}
+
+// 로그인 상태에 따라 보여 줄 화면 묶음을 고름
+// 로그인 전: (auth) 시작·가입·로그인 / 로그인 후: (tabs). 상태가 바뀌면 Expo Router가 알맞은 쪽으로 이동
+function RootNavigator() {
+  const { status, retry } = useAuth();
+
+  if (status === "loading") return <LoadingScreen />;
+  if (status === "offline") return <ConnectionErrorScreen onRetry={retry} />;
+
+  const signedIn = status === "signedIn";
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Screen name="terms/[id]" />
+      <Stack.Screen name="ui-preview" />
+    </Stack>
   );
 }

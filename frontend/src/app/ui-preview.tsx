@@ -11,6 +11,7 @@ import {
   Avatar,
   Badge,
   BottomCta,
+  BottomSheet,
   Button,
   CheckRow,
   Checkbox,
@@ -65,6 +66,7 @@ function Preview() {
   const [segment, setSegment] = useState<"give" | "want">("give");
   const [tab, setTab] = useState<"sell" | "done">("sell");
   const [dialog, setDialog] = useState<null | "default" | "danger">(null);
+  const [sheet, setSheet] = useState(false);
 
   const toggleChip = (label: string) =>
     setChips((prev) => (prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]));
@@ -185,10 +187,11 @@ function Preview() {
           </View>
         </Section>
 
-        <Section title="Dialog · Toast · Empty state">
+        <Section title="Dialog · Bottom sheet · Toast · Empty state">
           <View style={styles.wrap}>
             <Button label="Dialog" size="S" variant="secondary" onPress={() => setDialog("default")} />
             <Button label="Danger Dialog" size="S" variant="secondary" onPress={() => setDialog("danger")} />
+            <Button label="Bottom sheet" size="S" variant="secondary" onPress={() => setSheet(true)} />
             <Button label="Toast" size="S" variant="secondary" onPress={() => toast.show("완료했어요", { bottomOffset: 104 })} />
           </View>
           <Toast text="완료했어요" />
@@ -206,11 +209,18 @@ function Preview() {
         onConfirm={() => setDialog(null)}
         onCancel={() => setDialog(null)}
       />
+      <BottomSheet visible={sheet} onClose={() => setSheet(false)} title="시트 제목">
+        <View style={styles.sheetBody}>
+          <Text style={[typography.body214Regular, { color: c.text.secondary }]}>시트 내용</Text>
+          <Button label="확인" fullWidth onPress={() => setSheet(false)} />
+        </View>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  sheetBody: { paddingHorizontal: space.s24, paddingTop: space.s12, gap: space.s16 },
   screen: { flex: 1 },
   content: { paddingHorizontal: space.s24, paddingBottom: space.s40, gap: space.s32 },
   section: { gap: space.s12 },
