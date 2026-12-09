@@ -21,6 +21,21 @@ CONTRACT.md      # 프론트/백엔드/AI 간 API 주소·데이터 형식 규�
 
 ## 로컬 실행
 
+### 프론트 (`frontend/`)
+
+Node.js v26, 휴대폰의 Expo Go 앱(또는 iOS 시뮬레이터 / Android 에뮬레이터)이 필요해요.
+
+```bash
+cd frontend
+npm install
+cp .env.example .env   # EXPO_PUBLIC_API_URL에 백엔드(ngrok) 주소 입력
+npx expo start
+```
+
+자세한 내용(폴더 구조, 토큰·아이콘·API 사용법)은 `frontend/README.md` 참고.
+
+### 백엔드·AI
+
 (작성 예정)
 
 > API 키는 `.env`에만 넣고 저장소에 올리지 마세요. 필요한 변수 이름은 각 폴더의 `.env.example`에 적습니다.
