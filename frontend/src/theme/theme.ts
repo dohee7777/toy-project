@@ -4,7 +4,7 @@
 //  굵기마다 따로 로드한 폰트 이름을 씁니다. 폰트 로드는 src/app/_layout.tsx)
 // 색·간격 등 다른 값을 바꿀 때는 design/ 원본과 Figma도 함께 맞춰 주세요.
 
-// 성신 마켓 디자인 토큰 (React Native / Expo)
+// 수정마켓 디자인 토큰 (React Native / Expo)
 // 원본: Figma 변수와 텍스트 스타일. 값을 바꿀 때는 Figma 변수와 함께 바꿔 주세요.
 // 색은 Light(기본) / Dark 두 모드. 모드별로 같은 이름을 쓰면 됩니다.
 
