@@ -43,10 +43,10 @@
 src/
   app/              화면(Expo Router, 파일 = 화면)
     _layout.tsx     루트 레이아웃, Noto Sans KR 폰트 로드
-    (tabs)/         하단 탭: 홈(index) · 채팅(chat) · 글쓰기(write) · 검색(search) · 마이(my)
+    (tabs)/         하단 탭: 홈(index) · 검색(search) · 글쓰기(write) · 채팅(chat) · 마이(my)
   api/client.ts     백엔드 API 클라이언트
   assets/icons/     아이콘 SVG (design/icons 복사본)
-  components/       공용 컴포넌트
+  components/       공용 컴포넌트 (TabBar: Figma 하단 탭 바)
   theme/theme.ts    디자인 토큰 (design/tokens/theme.ts 복사본)
   types/svg.d.ts    SVG import 타입
 ```
