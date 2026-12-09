@@ -7,10 +7,14 @@
 
 - 프론트는 AI 서버를 직접 호출하지 않음. 항상 **프론트 → 백엔드 → AI 서버**.
 - JSON, 필드 이름은 camelCase (`postId`, `imageUrl`)
-- 요일 `MON`~`SUN`, 시간 `"HH:MM"`(24시간제), 날짜·시각 ISO 8601
-- 오류 응답:
+- 요일 `MON`~`SAT`, 시간 `"HH:MM"`(24시간제), 날짜·시각 ISO 8601
+- 성공 응답:
 ```
-{ "error": { "code": "NOT_TIMETABLE", "message": "시간표 이미지가 아닙니다." } }
+{ "success": true, "data": { ... } }
+```
+- 오류 응답: `code`로 분기 (오류 코드 목록은 API 명세 1번)
+```
+{ "success": false, "code": "NOT_TIMETABLE", "message": "시간표 이미지가 아닙니다." }
 ```
 
 ## 1. 정해진 값
@@ -20,8 +24,8 @@
 | 구분 | 값 → 화면 표시 |
 |---|---|
 | 방향 | `OFFER` 내놓아요 / `REQUEST` 구해요 |
-| 거래 방식 | `SELL` 판매 (0원이면 "나눔") / `RENT` 대여 (0원이면 "무료 대여") / `EXCHANGE` 교환 |
-| 거래 상태 | `ON_SALE` 판매 중 / `RESERVED` 예약 중 / `SOLD` 판매 완료 / `RENTED` 대여 중 / `RETURNED` 반납 완료 |
+| 거래 방식 | 내놓아요: `SELL` 판매 (0원이면 "나눔") / `RENT` 대여 (0원이면 "무료 대여") / `EXCHANGE` 교환 · 구해요: `BUY` 구매 / `RENT` 대여 |
+| 글 상태 | 판매·교환: `ON_SALE` 판매 중 → `RESERVED` 예약 중 → `SOLD` 판매 완료 / 대여: `AVAILABLE` 대여 가능 → `RESERVED` → `RENTING` 대여 중 → 반납 후 `AVAILABLE` / 구해요: `OPEN` 구하는 중 → `RESERVED` → `DONE` 완료 / 공통: `CLOSED` 마감 |
 | 캠퍼스 | `SUJEONG` 수정 / `UNJEONG` 운정 |
 | 금지 품목 | `CONTACT_LENS` 콘택트렌즈 / `SCALPED_TICKET` 암표 / `COUNTERFEIT` 이미테이션 / `MEDICINE_MEDICAL` 의약품·의료기기 / `COSMETIC_PORTION` 화장품 소분 / `ONLINE_BANNED` 인터넷 거래금지 품목 / `MONEY_LENDING` 소액·급전 융통 |
 | 카테고리 | `BOOK` 교재·도서 / `CLOTHES` 과잠·의류 / `ELECTRONICS` 전자기기 / `LIVING` 생활·자취 / `ONLINE` 온라인 상품 / `ETC` 기타 (AI는 이 목록 안에서만 추천) |
@@ -67,12 +71,12 @@
 - 사진은 등록 때 올라가므로 보지 않음
 - `prohibitedType`은 1장의 금지 품목 값 중 하나
 
-## 5. 프론트: post-analyze 호출 시점
+## 5. 프론트: AI 추천·금지 품목 검사 호출 시점
 
-- 제목·설명 입력 후 3초 동안 추가 입력 없으면 자동 호출 → 추천 태그 표시(사용자가 골라서 추가), 금지 품목이면 안내
-- [등록] 누를 때 마지막으로 검사한 제목·설명과 비교 (화면에 표시 X)
-  - 같으면 → 기존 결과로 등록
-  - 바뀌었거나 결과 없음(응답 전·실패) → 다시 호출 후 등록, 그동안 로딩 표시
+- 앱은 `POST /posts/ai-suggest`만 호출 (백엔드가 `/ai/post-analyze`로 전달)
+- 제목·설명 입력 후 3초 동안 추가 입력 없으면 자동 호출 → 추천 카테고리·태그 표시(사용자가 골라서 추가), 금지 품목이면 제목 아래 경고
+- [등록하기] 때는 응답의 `checkId`를 같이 보냄. 제목·설명이 바뀌었는지는 서버가 비교해서 필요하면 AI를 다시 부름
+- 금지 품목이면 서버가 `PROHIBITED_ITEM`으로 등록을 막음 → 앱은 등록 불가 모달
 
 ## 6. 현재 합의된 설정값
 
