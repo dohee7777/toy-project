@@ -5,7 +5,7 @@
 ## 준비물
 
 - Node.js v26 (팀 기준)
-- 휴대폰에 Expo Go 앱, 또는 iOS 시뮬레이터 / Android 에뮬레이터
+- 휴대폰에 Expo Go 앱 **최신 버전**(SDK 58 지원), 또는 iOS 시뮬레이터 / Android 에뮬레이터
 
 ## 실행 방법
 
@@ -22,7 +22,9 @@
    cp .env.example .env
    ```
 
-   `.env`의 `EXPO_PUBLIC_API_URL`에 백엔드 주소(ngrok 주소, 끝에 `/` 없이)를 넣어요. 주소가 바뀌면 `.env`를 고친 뒤 개발 서버를 다시 켜 주세요.
+   `.env`의 `EXPO_PUBLIC_API_URL`에 백엔드 주소(ngrok 주소, 끝에 `/` 없이)를 넣어요.
+   - 주소는 백엔드 담당이 팀 채팅에 공지해요. ngrok 주소는 서버를 다시 켤 때마다 바뀔 수 있어서 README에는 적지 않아요.
+   - 주소가 바뀌면 `.env`를 고친 뒤 개발 서버를 다시 켜 주세요.
 
 3. 개발 서버 실행
 
@@ -32,6 +34,15 @@
 
    터미널의 QR 코드를 Expo Go로 찍거나, `i`(iOS 시뮬레이터) / `a`(Android 에뮬레이터) / `w`(웹)를 눌러요.
    `metro.config.js`나 `.env`를 바꾼 뒤 화면이 이상하면 캐시를 지우고 켜요: `npx expo start -c`
+
+## 안 열릴 때
+
+| 증상 | 해결 |
+|---|---|
+| `Project is incompatible with this version of Expo Go` | 폰의 Expo Go를 앱스토어/플레이스토어에서 최신으로 업데이트. 시뮬레이터는 `npx expo start` 후 `i`를 누르면 최신 Expo Go 설치를 물어봄 |
+| `You're signed in to Expo Go as "...", but not signed in to Expo CLI` | 컴퓨터에서 `npx expo login`(구글·깃허브 가입이면 `npx expo login --sso`)으로 같은 계정 로그인 → `npx expo whoami`로 확인 → 서버 다시 켜기. 또는 Expo Go에서 로그아웃 |
+| QR을 찍어도 계속 로딩 | 폰과 컴퓨터가 같은 Wi-Fi인지 확인. 학교 Wi-Fi처럼 기기끼리 막힌 곳이면 `npx expo start --tunnel` (Expo 로그인 필요) |
+| 화면에 API 오류(`NO_API_URL`, `NETWORK_ERROR`) | `.env`의 `EXPO_PUBLIC_API_URL`이 비었거나 ngrok 주소가 바뀜. 고친 뒤 서버 다시 켜기 |
 
 ## 패키지 추가
 
