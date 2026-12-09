@@ -24,7 +24,7 @@
 | 거래 상태 | `ON_SALE` 판매 중 / `RESERVED` 예약 중 / `SOLD` 판매 완료 / `RENTED` 대여 중 / `RETURNED` 반납 완료 |
 | 캠퍼스 | `SUJEONG` 수정 / `UNJEONG` 운정 |
 | 금지 품목 | `CONTACT_LENS` 콘택트렌즈 / `SCALPED_TICKET` 암표 / `COUNTERFEIT` 이미테이션 / `MEDICINE_MEDICAL` 의약품·의료기기 / `COSMETIC_PORTION` 화장품 소분 / `ONLINE_BANNED` 인터넷 거래금지 품목 / `MONEY_LENDING` 소액·급전 융통 |
-| 카테고리 | 미정 (기디가 목록 확정 → AI는 이 목록 안에서만 추천) |
+| 카테고리 | `BOOK` 교재·도서 / `CLOTHES` 과잠·의류 / `ELECTRONICS` 전자기기 / `LIVING` 생활·자취 / `ONLINE` 온라인 상품 / `ETC` 기타 (AI는 이 목록 안에서만 추천) |
 
 ## 2. 기디 → 프론트: 디자인 토큰·아이콘
 
@@ -34,7 +34,11 @@
 
 ## 3. 프론트 → 백엔드
 
-미정 (프론트·백엔드가 정해서 작성)
+앱↔백엔드 API는 노션 [API 명세서 (최종)](https://app.notion.com/p/42f269a491fb8081968adba53319448a) 기준 (12/8 확정).
+
+- 개발 서버는 ngrok 주소라 바뀔 수 있음. 바뀌면 팀 채팅에 공지
+- 모든 요청에 헤더 `ngrok-skip-browser-warning: true` (개발 중에만)
+- 이미지는 앱이 Cloudinary에 직접 올리고, 백엔드에는 주소만 보냄
 
 ## 4. 백엔드 → AI 서버
 
