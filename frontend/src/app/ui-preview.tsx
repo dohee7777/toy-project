@@ -214,6 +214,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: space.s24, paddingBottom: space.s40, gap: space.s32 },
   section: { gap: space.s12 },
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.s8 },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.s8, alignItems: "center" },
   wrapCenter: { flexDirection: "row", flexWrap: "wrap", gap: space.s12, alignItems: "center" },
 });

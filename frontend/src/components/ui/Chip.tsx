@@ -7,6 +7,7 @@ import { useColors } from "@/theme/useColors";
 // 좌우 12·위아래 6, 모서리 full
 // 선택 안 됨: 흰 배경 + 테두리 / 선택됨: 연파랑 배경 + 파랑 글씨(Medium)
 // 선택 상태가 바뀌어도 크기가 그대로이도록 테두리 1은 항상 두고 색만 바꿈
+// 줄 안 세로 정렬은 감싸는 쪽(alignItems)에서 정함
 type Props = {
   label: string;
   selected?: boolean;
@@ -59,7 +60,6 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
     paddingHorizontal: space.s12 - 1,
     paddingVertical: space.s6 - 1,
     borderWidth: 1,
