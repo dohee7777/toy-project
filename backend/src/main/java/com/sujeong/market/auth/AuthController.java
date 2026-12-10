@@ -21,15 +21,18 @@ public class AuthController {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
+    private final RevokedTokenStore revokedTokenStore;
 
     public AuthController(EmailCodeService emailCodeService,
                           UserRepository userRepository,
                           PasswordEncoder passwordEncoder,
-                          JwtProvider jwtProvider) {
+                          JwtProvider jwtProvider,
+                          RevokedTokenStore revokedTokenStore) {
         this.emailCodeService = emailCodeService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtProvider = jwtProvider;
+        this.revokedTokenStore = revokedTokenStore;
     }
 
     @PostMapping("/email-code")
@@ -116,6 +119,9 @@ public class AuthController {
     @PostMapping("/refresh")
     public ApiResponse<Map<String, Object>> refresh(@RequestBody Map<String, String> body) {
         String refreshToken = body.get("refreshToken");
+        if (refreshToken != null && revokedTokenStore.isRevoked(refreshToken)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다시 로그인해 주세요.");
+        }
         Long userId;
         try {
             userId = jwtProvider.parse(refreshToken, "refresh");
@@ -128,6 +134,15 @@ public class AuthController {
         data.put("accessToken", jwtProvider.createAccessToken(user.getId()));
         data.put("refreshToken", jwtProvider.createRefreshToken(user.getId()));
         return ApiResponse.ok(data);
+    }
+
+    @PostMapping("/logout")
+    public ApiResponse<Map<String, Object>> logout(@RequestBody Map<String, String> body) {
+        String refreshToken = body.get("refreshToken");
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            revokedTokenStore.revoke(refreshToken);
+        }
+        return ApiResponse.ok(Map.of("loggedOut", true));
     }
 
     private Map<String, Object> tokenResponse(User user) {
