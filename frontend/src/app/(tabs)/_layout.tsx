@@ -1,0 +1,16 @@
+import { Tabs } from "expo-router/js-tabs";
+
+import { TabBar } from "@/components/TabBar";
+
+// 탭 순서는 Figma "Tab bar" 컴포넌트 기준: 홈 · 검색 · 글쓰기 · 채팅 · 마이
+export default function TabLayout() {
+  return (
+    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+      <Tabs.Screen name="index" options={{ title: "홈" }} />
+      <Tabs.Screen name="search" options={{ title: "검색" }} />
+      <Tabs.Screen name="write" options={{ title: "글쓰기" }} />
+      <Tabs.Screen name="chat" options={{ title: "채팅" }} />
+      <Tabs.Screen name="my" options={{ title: "마이" }} />
+    </Tabs>
+  );
+}
