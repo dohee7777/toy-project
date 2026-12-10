@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -28,9 +29,11 @@ public class PostCardMapper {
         this.userRepository = userRepository;
     }
 
+    // 명세 형식: 2026-12-02T10:00:00+09:00 (초 단위까지)
     public static String iso(LocalDateTime time) {
         if (time == null) return null;
-        return time.atZone(SEOUL).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+        return time.atZone(SEOUL).truncatedTo(ChronoUnit.SECONDS)
+                .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 
     public List<Map<String, Object>> toCards(List<Post> posts) {
