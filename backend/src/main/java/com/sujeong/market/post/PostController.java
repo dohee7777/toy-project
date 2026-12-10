@@ -17,9 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,14 +31,16 @@ public class PostController {
             List.of("BOOK", "CLOTHES", "ELECTRONICS", "LIVING", "ONLINE", "ETC");
     private static final List<String> BOOK_CONDITIONS =
             List.of("NO_UNDERLINE", "NO_NOTES", "CLEAN_COVER", "NO_NAME", "NO_DAMAGE");
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     private final PostRepository postRepository;
     private final UserRepository userRepository;
+    private final BumpService bumpService;
 
-    public PostController(PostRepository postRepository, UserRepository userRepository) {
+    public PostController(PostRepository postRepository, UserRepository userRepository,
+                          BumpService bumpService) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
+        this.bumpService = bumpService;
     }
 
     // ---- 요청 모양 (명세 "글 등록 요청") ----
@@ -288,8 +287,8 @@ public class PostController {
         data.put("neededDate", post.getNeededDate() == null ? null : post.getNeededDate().toString());
 
         data.put("status", post.getStatus());
-        data.put("createdAt", iso(post.getCreatedAt()));
-        data.put("bumpedAt", iso(post.getBumpedAt()));
+        data.put("createdAt", PostCardMapper.iso(post.getCreatedAt()));
+        data.put("bumpedAt", PostCardMapper.iso(post.getBumpedAt()));
         data.put("likeCount", post.getLikeCount());
         data.put("chatCount", post.getChatCount());
         data.put("viewCount", post.getViewCount());
@@ -326,11 +325,11 @@ public class PostController {
         data.put("author", author);
         data.put("isMine", isMine);
 
-        // 끌올 정보는 내 글일 때만 (TODO: 끌올 기능 만들 때 실제 값으로)
+        // 끌올 정보는 내 글일 때만
         if (isMine) {
             Map<String, Object> bump = new LinkedHashMap<>();
-            bump.put("remainingToday", 5);
-            bump.put("nextAvailableAt", null);
+            bump.put("remainingToday", bumpService.remainingToday(userId));
+            bump.put("nextAvailableAt", PostCardMapper.iso(bumpService.nextAvailableAt(post)));
             data.put("bump", bump);
         }
 
@@ -338,11 +337,6 @@ public class PostController {
     }
 
     // ================= 공통 도우미 =================
-    private static String iso(LocalDateTime time) {
-        if (time == null) return null;
-        return time.atZone(SEOUL).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
-    }
-
     private Post base(Long authorId, String direction, String title, String description,
                       String category, List<String> tags, List<String> images, String campus,
                       boolean online, Integer placeId, String note, List<String> book) {
