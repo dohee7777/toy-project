@@ -50,6 +50,8 @@ import { StatusSheet } from "./StatusSheet";
 const BUMP_LIMIT = 5;
 // 사진 위에 떠 있는 막대라 iOS 기본 내비게이션 막대 높이(44)로 낮춤 (공통 AppBar는 56)
 const HEADER_HEIGHT = 44;
+// 상태 표시줄 아래 빈 공간까지 막대로 보고 아이콘을 그 가운데에 두려고 위 여백에서 뺌
+const STATUS_OVERLAP = 12;
 const PHOTO_FADE = 140;
 // 하단 버튼 줄(위 12 + 버튼 48 + 아래 24, 아래는 안전 영역과 겹침) 위로 토스트를 띄울 거리
 const TOAST_OFFSET = 12 + 48 + 24 + 16;
@@ -357,7 +359,7 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
       <View
         style={[
           styles.header,
-          { paddingTop: insets.top, height: HEADER_HEIGHT + insets.top },
+          { paddingTop: Math.max(0, insets.top - STATUS_OVERLAP), height: HEADER_HEIGHT + insets.top },
           solidHeader && { backgroundColor: c.bg.default, borderBottomWidth: 1, borderBottomColor: c.border.divider },
         ]}
       >
