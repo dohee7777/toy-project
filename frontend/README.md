@@ -42,13 +42,14 @@
 EXPO_PUBLIC_USE_MOCK=true
 ```
 
-- 적용 범위: 가입·로그인·비밀번호 찾기 API (`src/api/auth.ts` → `src/api/mock/auth.ts`)
+- 적용 범위: 가입·로그인·비밀번호 찾기 API (`src/api/auth.ts` → `src/api/mock/auth.ts`), 글 목록·검색·카테고리·알림 수 API (`src/api/posts.ts` → `src/api/mock/posts.ts`)
 - 인증 코드: `123456`
 - 가입된 예시 계정: 학번 `20250001` / 비밀번호 `test1234` (목업 전용 값, 실제 서버 계정 아님)
 - 가입 대상이 아닌 학번 예시: 입학 연도(앞 네 자리)가 2015~올해가 아닌 학번 (예: `12345678`)
 - 이미 쓰는 닉네임 예시: `수정이`
 - 목업 데이터는 앱이 켜져 있는 동안만 유지. 새로 가입한 계정은 새로 고침하면 사라짐 (예시 계정은 자동 로그인 확인 가능)
 - 로그인 후 로그아웃: 개발 빌드의 마이 탭 「로그아웃 (개발용)」 버튼
+- 글 목록: 예시 글 25개(사진 없음, 회색 자리). 검색 결과 없음 확인용 검색어 예시: `없는물건`
 
 ## 안 열릴 때
 
@@ -72,11 +73,17 @@ src/
     ui-preview.tsx  공통 컴포넌트 미리보기 (개발 빌드에서만, 주소 /ui-preview)
     (auth)/         로그인 전 화면: 시작 · 가입(학번·인증 코드·프로필) · 로그인 · 비밀번호 찾기
     (tabs)/         하단 탭: 홈(index) · 검색(search) · 글쓰기(write) · 채팅(chat) · 마이(my)
+      search/       검색 탭: 검색(index, SR-01) → 검색 결과(results, HM-03)
+    browse.tsx      홈 [전체 보기] 목록 (검색 결과 화면을 나눔만·대여만 조건으로 엶)
+    posts/[id].tsx  글 상세 (fe/post-detail 전까지 빈 화면)
     terms/[id].tsx  약관 본문 (로그인 여부와 상관없이 열림)
   api/client.ts     백엔드 API 클라이언트 (401이면 토큰 갱신 후 다시 요청)
   api/auth.ts       가입·인증 API (목업 모드면 api/mock/auth.ts)
+  api/posts.ts      글 목록·검색·카테고리·알림 수 API (목업 모드면 api/mock/posts.ts)
   auth/             로그인 상태(AuthProvider·useAuth), 토큰 저장(expo-secure-store)
   features/auth/    가입·로그인 화면 전용 컴포넌트, 입력 검사, 약관 데이터
+  features/posts/   글 카드(검색 카드·최신 글 카드·나눔·대여 줄·스켈레톤), 가격·시간 표시 규칙, 목록 불러오기
+  features/search/  검색 결과 화면, 필터·정렬·캠퍼스 바텀시트, 검색 조건 저장, 최근 검색어(기기 저장)
   assets/icons/     아이콘 SVG (design/icons 복사본)
   components/       공용 컴포넌트 (TabBar: Figma 하단 탭 바)
     ui/             공통 UI 컴포넌트 (Figma 「컴포넌트」 섹션 기준)
