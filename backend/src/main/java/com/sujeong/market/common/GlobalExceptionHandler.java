@@ -15,6 +15,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(e.getStatus()).body(body(e.getCode(), e.getMessage()));
     }
 
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(Exception e) {
+        return ResponseEntity.status(404).body(body("NOT_FOUND", "찾을 수 없는 주소예요."));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleOther(Exception e) {
         e.printStackTrace();
