@@ -1,4 +1,4 @@
-// 글 목록·검색, 카테고리, 알림 수 API (노션 API 명세서 3장)
+// 글 목록·검색, 카테고리, 알림 수, 글 상세·찜·상태 변경·끌올·삭제 API (노션 API 명세서 3·4장)
 // EXPO_PUBLIC_USE_MOCK=true 이면 서버 대신 src/api/mock/posts.ts 사용
 
 import type { Campus } from "./auth";
@@ -68,10 +68,61 @@ export type Page<T> = { items: T[]; nextCursor: string | null };
 
 export type Category = { code: CategoryCode; name: string };
 
+// 글 상세 (GET /posts/{id}, 노션 API 명세서 4장)
+export type PostDetail = {
+  id: number;
+  direction: Direction;
+  methods: Method[];
+  title: string;
+  description: string;
+  imageUrls: string[];
+  category: CategoryCode;
+  tags: string[];
+  campus: Campus;
+  isOnline: boolean;
+  place: { id: number; name: string } | null;
+  condition: { note: string; book: BookCondition[] } | null;
+  price: number | null;
+  originalPrice: number | null;
+  isGiveaway: boolean;
+  wantedTags: string[];
+  rent: { price: number; minDuration: number; maxDuration: number; durationUnit: "DAY" | "HOUR" } | null;
+  rentCount: number;
+  neededDate?: string | null;
+  status: PostStatus;
+  createdAt: string;
+  bumpedAt: string | null;
+  likeCount: number;
+  chatCount: number;
+  viewCount: number;
+  isLiked: boolean;
+  linkedPost: {
+    id: number;
+    methods: Method[];
+    title: string;
+    price: number | null;
+    status: PostStatus;
+    dueDate?: string | null;
+  } | null;
+  author: { id: number; nickname: string; departmentBadge: string; completedCount: number };
+  isMine: boolean;
+  // 내 글일 때만 옴
+  bump?: { remainingToday: number; nextAvailableAt: string | null } | null;
+};
+
+export type LikeResult = { isLiked: boolean; likeCount: number };
+export type BumpResult = { bumpedAt: string; remainingToday: number; nextAvailableAt: string | null };
+
 export type PostsApi = {
   getPosts(query: PostQuery): Promise<Page<PostCard>>;
   getCategories(): Promise<{ items: Category[] }>;
   getUnreadNotificationCount(): Promise<{ count: number }>;
+  getPost(id: number): Promise<PostDetail>;
+  like(id: number): Promise<LikeResult>;
+  unlike(id: number): Promise<LikeResult>;
+  changeStatus(id: number, status: PostStatus): Promise<void>;
+  bump(id: number): Promise<BumpResult>;
+  deletePost(id: number): Promise<void>;
 };
 
 // 복수 값은 쉼표로 이어 보냄 (예: methods=SELL,RENT). 서버 형식이 다르면 여기만 바꾸면 됨
@@ -93,6 +144,12 @@ const realPostsApi: PostsApi = {
   getPosts: (query) => api.get("/posts", toQuery(query)),
   getCategories: () => api.get("/meta/categories"),
   getUnreadNotificationCount: () => api.get("/notifications/unread-count"),
+  getPost: (id) => api.get(`/posts/${id}`),
+  like: (id) => api.post(`/posts/${id}/likes`),
+  unlike: (id) => api.delete(`/posts/${id}/likes`),
+  changeStatus: (id, status) => api.patch(`/posts/${id}/status`, { status }),
+  bump: (id) => api.post(`/posts/${id}/bump`),
+  deletePost: (id) => api.delete(`/posts/${id}`),
 };
 
 export const postsApi: PostsApi = USE_MOCK ? mockPostsApi : realPostsApi;
