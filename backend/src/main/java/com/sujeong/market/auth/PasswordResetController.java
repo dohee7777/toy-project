@@ -42,7 +42,7 @@ public class PasswordResetController {
         return ApiResponse.ok(Map.of("sent", true));
     }
 
-    @PostMapping("/email-code/verify")
+    @PostMapping("/verify")
     public ApiResponse<Map<String, Object>> verify(@RequestBody Map<String, String> body) {
         String token = emailCodeService.verify(body.get("studentId"), body.get("code"));
         return ApiResponse.ok(Map.of("resetToken", token));
