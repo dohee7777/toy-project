@@ -3,11 +3,14 @@ import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { Direction, PostSort } from "@/api/posts";
+import { useAuth } from "@/auth/AuthProvider";
 import DownIcon from "@/assets/icons/down.svg";
 import SearchIcon from "@/assets/icons/search.svg";
 import { EmptyState, Spinner, TabRow } from "@/components/ui";
+import { MenuSheet } from "@/features/posts/components/MenuSheet";
 import { PostListItem } from "@/features/posts/components/PostListItem";
 import { SkeletonCard } from "@/features/posts/components/Skeleton";
+import { useOtherPostMenu } from "@/features/posts/useOtherPostMenu";
 import { usePostList } from "@/features/posts/usePostList";
 import { space, typography } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
@@ -62,6 +65,8 @@ export function SearchResultsScreen() {
   const [sortOpen, setSortOpen] = useState(false);
 
   const list = usePostList(toPostQuery(filters, { direction, campus, sort, q }));
+  const menu = useOtherPostMenu();
+  const { user } = useAuth();
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/search"));
 
@@ -118,7 +123,12 @@ export function SearchResultsScreen() {
         data={list.items}
         keyExtractor={(p) => String(p.id)}
         renderItem={({ item }) => (
-          <PostListItem post={item} onPress={() => router.push({ pathname: "/posts/[id]", params: { id: String(item.id) } })} />
+          <PostListItem
+            post={item}
+            onPress={() => router.push({ pathname: "/posts/[id]", params: { id: String(item.id) } })}
+            // 내 글 관리 메뉴는 MY-02(fe/my)에서. 검색 결과에서는 남의 글만 ⋮ 표시
+            onMorePress={item.author.id === user?.id ? undefined : () => menu.open(item)}
+          />
         )}
         ListHeaderComponent={header}
         ItemSeparatorComponent={() => <View style={styles.gap} />}
@@ -183,6 +193,7 @@ export function SearchResultsScreen() {
         value={sort}
         onChange={searchStore.setSort}
       />
+      <MenuSheet {...menu.sheetProps} />
     </View>
   );
 }

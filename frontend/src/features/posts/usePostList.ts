@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { postsApi, type PostCard, type PostQuery } from "@/api/posts";
+
+import { applyPatches, usePostPatches } from "./postStore";
 
 // GET /posts 커서 목록. query가 바뀌면 처음부터 다시 불러옴
 // status: loading(첫 페이지) / ready / error
@@ -32,6 +34,9 @@ export function usePostList(query: PostQuery) {
   }, [fetchFirst, attempt]);
 
   const current = result?.key === key ? result : null;
+  // 상세에서 바꾼 찜·상태·삭제를 반영
+  const patches = usePostPatches();
+  const items = useMemo(() => applyPatches(current?.items ?? [], patches), [current, patches]);
   const status = !current ? "loading" : current.error ? "error" : "ready";
 
   const loadMore = useCallback(async () => {
@@ -65,7 +70,7 @@ export function usePostList(query: PostQuery) {
   }, []);
 
   return {
-    items: current?.items ?? [],
+    items,
     status,
     hasMore: !!current?.nextCursor,
     loadingMore,

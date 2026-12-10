@@ -1,12 +1,14 @@
 import type { Campus } from "@/api/auth";
-import type { PostCard, PostStatus } from "@/api/posts";
+import type { CategoryCode, Method, PostCard, PostDetail, PostStatus } from "@/api/posts";
 
 // 글 카드 표시 규칙 (Figma 「개발 메모 · 홈·찾기」 가격 표시)
 // 판매가 0원 → "나눔", 대여료 0원 → "무료 대여", 구해요 → "희망 n원", 대여료는 하루 기준 "하루 n원"
 
 export const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
-export function priceLabel(p: PostCard) {
+type PriceInput = Pick<PostCard, "direction" | "methods" | "price" | "isGiveaway" | "isFreeRental">;
+
+export function priceLabel(p: PriceInput) {
   if (p.direction === "REQUEST") return p.price ? `희망 ${won(p.price)}` : "가격 협의";
   if (p.isGiveaway) return "나눔";
   if (p.isFreeRental) return "무료 대여";
@@ -53,7 +55,7 @@ export function timeAgo(iso: string, now = Date.now()) {
 }
 
 // 끌올한 글은 "끌올 n분 전"
-export const postedAgo = (p: PostCard) => (p.bumpedAt ? `끌올 ${timeAgo(p.bumpedAt)}` : timeAgo(p.createdAt));
+export const postedAgo = (p: Pick<PostCard, "bumpedAt" | "createdAt">) => (p.bumpedAt ? `끌올 ${timeAgo(p.bumpedAt)}` : timeAgo(p.createdAt));
 
 export function rentPeriodLabel(p: PostCard) {
   if (!p.rentPeriod) return null;
@@ -61,3 +63,48 @@ export function rentPeriodLabel(p: PostCard) {
   const u = unit === "HOUR" ? "시간" : "일";
   return min === max ? `대여 ${min}${u}` : `대여 ${min}~${max}${u}`;
 }
+
+// ---- 글 상세 (PO-01) ----
+
+export const METHOD_LABEL: Record<Method, string> = { SELL: "판매", RENT: "대여", EXCHANGE: "교환", BUY: "구매" };
+
+export const CATEGORY_NAME: Record<CategoryCode, string> = {
+  BOOK: "교재·도서",
+  CLOTHES: "과잠·의류",
+  ELECTRONICS: "전자기기",
+  LIVING: "생활·자취",
+  ONLINE: "온라인 상품",
+  ETC: "기타",
+};
+
+// "2026-12-10" → "12월 10일"
+export function monthDay(date: string) {
+  const [, m, d] = date.slice(0, 10).split("-").map(Number);
+  return `${m}월 ${d}일`;
+}
+
+const isFreeRentalDetail = (d: PostDetail) => !!d.rent && d.rent.price === 0;
+
+// 하단 가격: 판매가 / 나눔(판매가 0원) / 하루 n원·무료 대여 / 희망 n원. 아래 줄은 원가·판매가 0원
+export function detailPrice(d: PostDetail) {
+  const main = priceLabel({ ...d, isFreeRental: isFreeRentalDetail(d) });
+  if (d.isGiveaway) return { main, sub: "판매가 0원" };
+  if (d.direction === "OFFER" && d.originalPrice && !d.rent) return { main, sub: `원가 ${won(d.originalPrice)}` };
+  return { main, sub: null };
+}
+
+export function rentDurationLabel(d: PostDetail) {
+  if (!d.rent) return null;
+  const u = d.rent.durationUnit === "HOUR" ? "시간" : "일";
+  const { minDuration: min, maxDuration: max } = d.rent;
+  return min === max ? `${min}${u}` : `${min}${u} ~ ${max}${u}`;
+}
+
+// 작성자가 고를 수 있는 상태 (명세 「상태 변경 규칙」, 대여 중·반납은 거래 완료·반납 확인으로만 바뀜)
+export function statusOptions(d: PostDetail): PostStatus[] {
+  if (d.direction === "REQUEST") return ["OPEN", "RESERVED", "DONE"];
+  if (d.rent) return ["AVAILABLE", "RESERVED"];
+  return ["ON_SALE", "RESERVED", "SOLD"];
+}
+
+export const isFinished = (s: PostStatus) => s === "SOLD" || s === "DONE" || s === "CLOSED";
