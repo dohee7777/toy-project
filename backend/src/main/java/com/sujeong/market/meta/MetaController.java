@@ -111,6 +111,22 @@ public class MetaController {
         return new Dept(college, name, code);
     }
 
+    // 다른 곳(글 상세 등)에서 이름을 찾을 때 쓰기. 없으면 null
+    public static String departmentName(String code) {
+        for (Dept dept : DEPARTMENTS) {
+            if (dept.code().equals(code)) return dept.name();
+        }
+        return null;
+    }
+
+    public static String placeName(Integer id) {
+        if (id == null) return null;
+        for (Place place : PLACES) {
+            if (place.id() == id) return place.name();
+        }
+        return null;
+    }
+
     @GetMapping("/departments")
     public ApiResponse<Map<String, Object>> departments(
             @RequestParam(required = false) String q) {

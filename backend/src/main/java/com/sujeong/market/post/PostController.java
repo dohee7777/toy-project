@@ -3,17 +3,23 @@ package com.sujeong.market.post;
 import com.sujeong.market.auth.AuthInterceptor;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
+import com.sujeong.market.meta.MetaController;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,6 +34,7 @@ public class PostController {
             List.of("BOOK", "CLOTHES", "ELECTRONICS", "LIVING", "ONLINE", "ETC");
     private static final List<String> BOOK_CONDITIONS =
             List.of("NO_UNDERLINE", "NO_NOTES", "CLEAN_COVER", "NO_NAME", "NO_DAMAGE");
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     private final PostRepository postRepository;
     private final UserRepository userRepository;
@@ -55,6 +62,7 @@ public class PostController {
         return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", message);
     }
 
+    // ================= 글 등록 =================
     @PostMapping
     @Transactional
     public ApiResponse<Map<String, Object>> create(@RequestBody CreateRequest req,
@@ -217,6 +225,122 @@ public class PostController {
         data.put("postId", postId);
         data.put("linkedPostId", linkedPostId);
         return ApiResponse.ok(data);
+    }
+
+    // ================= 글 상세 =================
+    @GetMapping("/{id}")
+    @Transactional
+    public ApiResponse<Map<String, Object>> detail(@PathVariable Long id,
+                                                   HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute(AuthInterceptor.USER_ID);
+        Post post = postRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "글을 찾을 수 없어요."));
+
+        boolean isMine = post.getAuthorId().equals(userId);
+        if (!isMine) {
+            post.setViewCount(post.getViewCount() + 1);   // 조회수 +1 (본인 제외)
+        }
+
+        boolean isOffer = "OFFER".equals(post.getDirection());
+        boolean hasSell = post.getMethods().contains("SELL");
+        boolean hasRent = post.getMethods().contains("RENT");
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", post.getId());
+        data.put("direction", post.getDirection());
+        data.put("methods", post.getMethods());
+        data.put("title", post.getTitle());
+        data.put("description", post.getDescription());
+        data.put("imageUrls", post.getImageUrls());
+        data.put("category", post.getCategory());
+        data.put("tags", post.getTags());
+        data.put("campus", post.getCampus());
+        data.put("isOnline", post.isOnline());
+
+        Map<String, Object> place = null;
+        if (!post.isOnline() && post.getPlaceId() != null) {
+            place = new LinkedHashMap<>();
+            place.put("id", post.getPlaceId());
+            place.put("name", MetaController.placeName(post.getPlaceId()));
+        }
+        data.put("place", place);
+
+        Map<String, Object> condition = new LinkedHashMap<>();
+        condition.put("note", post.getConditionNote());
+        condition.put("book", post.getConditionBook());
+        data.put("condition", condition);
+
+        data.put("price", post.getPrice());
+        data.put("originalPrice", post.getOriginalPrice());
+        data.put("isGiveaway", isOffer && hasSell && post.getPrice() != null && post.getPrice() == 0);
+        data.put("wantedTags", post.getWantedTags());
+
+        Map<String, Object> rent = null;
+        if (hasRent) {
+            rent = new LinkedHashMap<>();
+            rent.put(isOffer ? "price" : "desiredPrice", post.getPrice());
+            rent.put("minDuration", post.getRentMinDuration());
+            rent.put("maxDuration", post.getRentMaxDuration());
+            rent.put("durationUnit", post.getRentDurationUnit());
+        }
+        data.put("rent", rent);
+        data.put("rentCount", post.getRentCount());
+        data.put("neededDate", post.getNeededDate() == null ? null : post.getNeededDate().toString());
+
+        data.put("status", post.getStatus());
+        data.put("createdAt", iso(post.getCreatedAt()));
+        data.put("bumpedAt", iso(post.getBumpedAt()));
+        data.put("likeCount", post.getLikeCount());
+        data.put("chatCount", post.getChatCount());
+        data.put("viewCount", post.getViewCount());
+        data.put("isLiked", false);   // TODO: 찜 기능 만들 때 실제 값으로
+
+        // 연결된 글 (판매·교환 ↔ 대여)
+        Map<String, Object> linked = null;
+        if (post.getLinkedPostId() != null) {
+            Post other = postRepository.findById(post.getLinkedPostId()).orElse(null);
+            if (other != null) {
+                linked = new LinkedHashMap<>();
+                linked.put("id", other.getId());
+                linked.put("methods", other.getMethods());
+                linked.put("title", other.getTitle());
+                linked.put("price", other.getPrice());
+                linked.put("status", other.getStatus());
+                linked.put("dueDate", null);   // TODO: 거래(대여) 기능 만들 때 반납 예정일
+            }
+        }
+        data.put("linkedPost", linked);
+
+        // 작성자
+        Map<String, Object> author = null;
+        User writer = userRepository.findById(post.getAuthorId()).orElse(null);
+        if (writer != null) {
+            String firstDept = writer.getDepartments().split(",")[0];
+            String badge = MetaController.departmentName(firstDept);
+            author = new LinkedHashMap<>();
+            author.put("id", writer.getId());
+            author.put("nickname", writer.getNickname());
+            author.put("departmentBadge", badge != null ? badge : firstDept);
+            author.put("completedCount", 0);   // TODO: 거래 기능 만들 때 실제 값으로
+        }
+        data.put("author", author);
+        data.put("isMine", isMine);
+
+        // 끌올 정보는 내 글일 때만 (TODO: 끌올 기능 만들 때 실제 값으로)
+        if (isMine) {
+            Map<String, Object> bump = new LinkedHashMap<>();
+            bump.put("remainingToday", 5);
+            bump.put("nextAvailableAt", null);
+            data.put("bump", bump);
+        }
+
+        return ApiResponse.ok(data);
+    }
+
+    // ================= 공통 도우미 =================
+    private static String iso(LocalDateTime time) {
+        if (time == null) return null;
+        return time.atZone(SEOUL).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 
     private Post base(Long authorId, String direction, String title, String description,
