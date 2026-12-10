@@ -52,4 +52,7 @@ public class User {
     public String getCampus() { return campus; }
     public String getVerifyStatus() { return verifyStatus; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
 }
