@@ -7,6 +7,8 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 
+import { ToastProvider } from "@/components/ui";
+
 // 폰트가 준비될 때까지 스플래시 화면을 유지
 SplashScreen.preventAutoHideAsync();
 
@@ -29,8 +31,10 @@ export default function RootLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-    </Stack>
+    <ToastProvider>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+    </ToastProvider>
   );
 }
