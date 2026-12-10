@@ -50,7 +50,7 @@ import { StatusSheet } from "./StatusSheet";
 const BUMP_LIMIT = 5;
 const HEADER_HEIGHT = 56;
 const PHOTO_FADE = 140;
-// 하단 버튼 줄(위 12 + 버튼 48 + 아래 24) 위로 토스트를 띄울 거리
+// 하단 버튼 줄(위 12 + 버튼 48 + 아래 24, 아래는 안전 영역과 겹침) 위로 토스트를 띄울 거리
 const TOAST_OFFSET = 12 + 48 + 24 + 16;
 
 type Load = { status: "loading" } | { status: "error"; notFound: boolean } | { status: "ready"; post: PostDetail };
@@ -377,7 +377,7 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
       <View
         style={[
           styles.actions,
-          { backgroundColor: c.bg.default, borderTopColor: c.border.divider, paddingBottom: space.s24 + insets.bottom },
+          { backgroundColor: c.bg.default, borderTopColor: c.border.divider, paddingBottom: Math.max(space.s24, insets.bottom) },
         ]}
       >
         <View style={styles.price}>
