@@ -48,7 +48,8 @@ import { StatusSheet } from "./StatusSheet";
 // 한 화면에서 데이터로 나눔: 판매·교환 / 대여 / 나눔 / 대여 중인 판매 글 / 온라인 / 구해요 / 내 글 / 끝난 글
 // 아직 없는 화면(채팅·교환 제안·글 수정·상대 프로필)은 누르면 "준비 중" 안내
 const BUMP_LIMIT = 5;
-const HEADER_HEIGHT = 56;
+// 사진 위에 떠 있는 막대라 iOS 기본 내비게이션 막대 높이(44)로 낮춤 (공통 AppBar는 56)
+const HEADER_HEIGHT = 44;
 const PHOTO_FADE = 140;
 // 하단 버튼 줄(위 12 + 버튼 48 + 아래 24, 아래는 안전 영역과 겹침) 위로 토스트를 띄울 거리
 const TOAST_OFFSET = 12 + 48 + 24 + 16;
