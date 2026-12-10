@@ -36,7 +36,7 @@ public class PasswordResetController {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STUDENT_ID", "학번은 8자리 숫자예요.");
         }
         if (!userRepository.existsByStudentId(studentId)) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "가입되지 않은 학번이에요.");
+            throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "가입되지 않은 학번이에요.");
         }
         emailCodeService.sendCode(studentId);
         return ApiResponse.ok(Map.of("sent", true));
@@ -57,7 +57,7 @@ public class PasswordResetController {
         }
         String studentId = emailCodeService.consumeVerifiedToken(resetToken);
         User user = userRepository.findByStudentId(studentId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "가입되지 않은 학번이에요."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "가입되지 않은 학번이에요."));
         user.changePasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         return ApiResponse.ok(Map.of("reset", true));
