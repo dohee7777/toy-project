@@ -67,6 +67,9 @@ public class Post {
     private Integer price;
     private Integer originalPrice;
 
+    // 구해요 글의 희망 대여료. BUY와 RENT를 같이 고르면 price는 구매 희망가, 이 값이 희망 대여료
+    private Integer rentDesiredPrice;
+
     @Convert(converter = StringListConverter.class)
     @Column(columnDefinition = "TEXT")
     private List<String> wantedTags = new ArrayList<>();   // 교환 희망 물품
@@ -140,6 +143,9 @@ public class Post {
 
     public Integer getOriginalPrice() { return originalPrice; }
     public void setOriginalPrice(Integer originalPrice) { this.originalPrice = originalPrice; }
+
+    public Integer getRentDesiredPrice() { return rentDesiredPrice; }
+    public void setRentDesiredPrice(Integer rentDesiredPrice) { this.rentDesiredPrice = rentDesiredPrice; }
 
     public List<String> getWantedTags() { return wantedTags; }
     public void setWantedTags(List<String> wantedTags) { this.wantedTags = wantedTags; }

@@ -138,6 +138,7 @@ public class PostEditController {
 
         Integer newPrice = post.getPrice();
         Integer newOriginal = post.getOriginalPrice();
+        Integer newRentDesired = post.getRentDesiredPrice();
         List<String> newWanted = post.getWantedTags();
 
         if (req.sell() != null) {
@@ -166,13 +167,18 @@ public class PostEditController {
             Integer rentPrice = offer ? r.price() : r.desiredPrice();
             if (rentPrice != null) {
                 if (rentPrice < 0) throw bad("대여료가 올바르지 않아요.");
-                // 구해요에서 구매 희망가도 있으면 가격은 구매 희망가를 유지
-                if (offer || !hasBuy) newPrice = rentPrice;
+                if (offer) {
+                    newPrice = rentPrice;
+                } else {
+                    newRentDesired = rentPrice;           // 구해요: 희망 대여료는 따로 저장
+                    if (!hasBuy) newPrice = rentPrice;    // 대여만 있는 글은 대표 가격도 같이
+                }
             }
             if (r.minDuration() != null) minD = r.minDuration();
             if (r.maxDuration() != null) maxD = r.maxDuration();
             if (r.durationUnit() != null) unit = r.durationUnit();
             checkDuration(minD, maxD, unit, offer);
+            if (!offer) checkPeriodAllOrNone(minD, maxD, unit);
         }
 
         if (req.neededDate() != null && offer) throw bad("필요한 날짜는 구해요 글에만 쓸 수 있어요.");
@@ -200,6 +206,7 @@ public class PostEditController {
         // 이 글에만 해당하는 값
         post.setPrice(newPrice);
         post.setOriginalPrice(newOriginal);
+        post.setRentDesiredPrice(newRentDesired);
         post.setWantedTags(new ArrayList<>(newWanted));
         post.setRentMinDuration(minD);
         post.setRentMaxDuration(maxD);
@@ -266,5 +273,13 @@ public class PostEditController {
         if (min != null && min < 1) throw bad("대여 기간이 올바르지 않아요.");
         if (max != null && max < 1) throw bad("대여 기간이 올바르지 않아요.");
         if (min != null && max != null && min > max) throw bad("최소 기간이 최대 기간보다 길 수 없어요.");
+    }
+
+    // 구해요 대여 기간: 최소·최대·단위를 모두 보내거나 모두 안 보냄
+    private static void checkPeriodAllOrNone(Integer min, Integer max, String unit) {
+        int count = (min != null ? 1 : 0) + (max != null ? 1 : 0) + (unit != null ? 1 : 0);
+        if (count != 0 && count != 3) {
+            throw bad("대여 기간은 최소·최대·단위를 모두 보내거나 모두 보내지 않아요.");
+        }
     }
 }

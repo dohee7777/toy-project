@@ -65,8 +65,11 @@ public class PostCardMapper {
         card.put("isGiveaway", offer && hasSell && zeroPrice);
         card.put("isFreeRental", hasRent && zeroPrice);
 
+        // 대여 기간이 없으면(구해요에서 안 적은 경우) rentPeriod는 null
+        boolean hasPeriod = p.getRentMinDuration() != null || p.getRentMaxDuration() != null
+                || p.getRentDurationUnit() != null;
         Map<String, Object> rentPeriod = null;
-        if (hasRent) {
+        if (hasRent && hasPeriod) {
             rentPeriod = new LinkedHashMap<>();
             rentPeriod.put("min", p.getRentMinDuration());
             rentPeriod.put("max", p.getRentMaxDuration());

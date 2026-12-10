@@ -193,6 +193,7 @@ public class PostController {
             boolean hasRent = methods.contains("RENT");
 
             Integer price = null;
+            Integer rentDesired = null;
             if (hasBuy && req.buy() != null && req.buy().desiredPrice() != null) {
                 if (req.buy().desiredPrice() < 0) throw bad("희망 가격이 올바르지 않아요.");
                 price = req.buy().desiredPrice();
@@ -201,7 +202,9 @@ public class PostController {
             if (rent != null) {
                 if (rent.desiredPrice() != null && rent.desiredPrice() < 0) throw bad("희망 대여료가 올바르지 않아요.");
                 checkDuration(rent, false);
-                if (price == null) price = rent.desiredPrice();
+                checkPeriodAllOrNone(rent.minDuration(), rent.maxDuration(), rent.durationUnit());
+                rentDesired = rent.desiredPrice();
+                if (price == null) price = rentDesired;   // 목록 카드에 보여줄 대표 가격
             }
 
             Post p = base(userId, "REQUEST", title, description, req.category(), tags, images,
@@ -209,6 +212,7 @@ public class PostController {
             p.setMethods(new ArrayList<>(methods));
             p.setStatus("OPEN");
             p.setPrice(price);
+            p.setRentDesiredPrice(rentDesired);
             p.setNeededDate(req.neededDate());
             p.setWantedTags(new ArrayList<>());
             if (rent != null) {
@@ -274,10 +278,15 @@ public class PostController {
         data.put("isGiveaway", isOffer && hasSell && post.getPrice() != null && post.getPrice() == 0);
         data.put("wantedTags", post.getWantedTags());
 
+        // 대여가 있는 글이면 항상 내려줌. 기간이 없으면 minDuration·maxDuration·durationUnit은 null
         Map<String, Object> rent = null;
         if (hasRent) {
             rent = new LinkedHashMap<>();
-            rent.put(isOffer ? "price" : "desiredPrice", post.getPrice());
+            if (isOffer) {
+                rent.put("price", post.getPrice());
+            } else {
+                rent.put("desiredPrice", post.getRentDesiredPrice());
+            }
             rent.put("minDuration", post.getRentMinDuration());
             rent.put("maxDuration", post.getRentMaxDuration());
             rent.put("durationUnit", post.getRentDurationUnit());
@@ -383,6 +392,14 @@ public class PostController {
         if (r.maxDuration() != null && r.maxDuration() < 1) throw bad("대여 기간이 올바르지 않아요.");
         if (r.minDuration() != null && r.maxDuration() != null && r.minDuration() > r.maxDuration()) {
             throw bad("최소 기간이 최대 기간보다 길 수 없어요.");
+        }
+    }
+
+    // 구해요 대여 기간: 최소·최대·단위를 모두 보내거나 모두 안 보냄
+    private static void checkPeriodAllOrNone(Integer min, Integer max, String unit) {
+        int count = (min != null ? 1 : 0) + (max != null ? 1 : 0) + (unit != null ? 1 : 0);
+        if (count != 0 && count != 3) {
+            throw bad("대여 기간은 최소·최대·단위를 모두 보내거나 모두 보내지 않아요.");
         }
     }
 }
