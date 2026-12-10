@@ -101,7 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
-      await authApi.logout();
+      const refreshToken = await tokenStorage.getRefreshToken();
+      if (refreshToken) await authApi.logout(refreshToken);
     } catch {
       // 서버 로그아웃이 실패해도 기기에서는 로그아웃
     }

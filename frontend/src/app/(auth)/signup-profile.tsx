@@ -181,6 +181,7 @@ export default function SignupProfileScreen() {
           onBlur={() => setPasswordTouched(true)}
           placeholder="비밀번호 입력"
           secureTextEntry
+          maxLength={64}
           autoCapitalize="none"
           textContentType="newPassword"
           autoComplete="new-password"
@@ -194,6 +195,7 @@ export default function SignupProfileScreen() {
           onChangeText={setConfirm}
           placeholder="비밀번호 다시 입력"
           secureTextEntry
+          maxLength={64}
           autoCapitalize="none"
           textContentType="newPassword"
           autoComplete="new-password"

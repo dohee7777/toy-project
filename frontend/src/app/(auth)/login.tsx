@@ -78,6 +78,7 @@ export default function LoginScreen() {
         }}
         placeholder="비밀번호"
         secureTextEntry
+        maxLength={64}
         autoCapitalize="none"
         autoComplete="current-password"
         textContentType="password"

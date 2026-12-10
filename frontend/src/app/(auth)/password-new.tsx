@@ -55,6 +55,7 @@ export default function PasswordNewScreen() {
         onBlur={() => setTouched(true)}
         placeholder="새 비밀번호"
         secureTextEntry
+        maxLength={64}
         autoCapitalize="none"
         autoComplete="new-password"
         textContentType="newPassword"
@@ -67,6 +68,7 @@ export default function PasswordNewScreen() {
         onChangeText={setConfirm}
         placeholder="새 비밀번호 확인"
         secureTextEntry
+        maxLength={64}
         autoCapitalize="none"
         autoComplete="new-password"
         textContentType="newPassword"

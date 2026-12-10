@@ -53,7 +53,7 @@ export type AuthApi = {
   checkNickname(nickname: string): Promise<{ available: boolean }>;
   signup(body: SignupRequest): Promise<Tokens & { user: Me }>;
   login(studentId: string, password: string, deviceId: string): Promise<LoginResponse>;
-  logout(): Promise<void>;
+  logout(refreshToken: string): Promise<void>;
   sendResetCode(studentId: string): Promise<void>;
   verifyResetCode(studentId: string, code: string): Promise<{ resetToken: string }>;
   resetPassword(resetToken: string, newPassword: string): Promise<void>;
@@ -69,12 +69,11 @@ const realAuthApi: AuthApi = {
     api.post("/auth/email-code/verify", { studentId, code }, PUBLIC),
   getDepartments: () => api.get("/meta/departments", undefined, PUBLIC),
   getNicknameSuggestion: () => api.get("/users/nickname-suggestion", undefined, PUBLIC),
-  // 명세서에 주소가 비어 있어 임시로 정한 주소. 백엔드 확정 후 맞출 것
   checkNickname: (nickname) => api.get("/users/nickname-check", { nickname }, PUBLIC),
   signup: (body) => api.post("/auth/signup", body, PUBLIC),
   login: (studentId, password, deviceId) =>
     api.post("/auth/login", { studentId, password, deviceId }, PUBLIC),
-  logout: () => api.post("/auth/logout"),
+  logout: (refreshToken) => api.post("/auth/logout", { refreshToken }),
   sendResetCode: (studentId) => api.post("/auth/password-reset/email-code", { studentId }, PUBLIC),
   verifyResetCode: (studentId, code) =>
     api.post("/auth/password-reset/verify", { studentId, code }, PUBLIC),

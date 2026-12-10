@@ -161,7 +161,7 @@ export const mockAuthApi: AuthApi = {
     return { ...issueTokens(studentId), user, verifyStatus: user.verifyStatus };
   },
 
-  async logout() {
+  async logout(_refreshToken) {
     await wait(200);
     currentStudentId = null;
   },
