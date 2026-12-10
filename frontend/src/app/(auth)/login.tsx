@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { useRef, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 
 import { authApi } from "@/api/auth";
@@ -23,6 +23,14 @@ export default function LoginScreen() {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // 비밀번호 찾기에서 돌아오면 이전 오류와 비밀번호를 지움
+  useFocusEffect(
+    useCallback(() => {
+      setError(null);
+      setPassword("");
+    }, []),
+  );
 
   const canSubmit = isStudentId(studentId) && password.length > 0 && !submitting;
 

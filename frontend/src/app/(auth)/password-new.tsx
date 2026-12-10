@@ -31,7 +31,7 @@ export default function PasswordNewScreen() {
     try {
       await authApi.resetPassword(resetToken, password);
       authFlow.clear();
-      toast.show("비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요", { bottomOffset: 104 });
+      toast.show("비밀번호를 바꿨어요. 다시 로그인해 주세요", { bottomOffset: 104 });
       router.dismissTo("/login");
     } catch (e) {
       setSubmitting(false);

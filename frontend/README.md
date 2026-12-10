@@ -34,6 +34,22 @@
    터미널의 QR 코드를 Expo Go로 찍거나, `i`(iOS 시뮬레이터) / `a`(Android 에뮬레이터) / `w`(웹) 클릭.
    `metro.config.js`나 `.env`를 바꾼 뒤 화면이 이상하면 캐시를 지우고 실행: `npx expo start -c`
 
+## 서버 없이 화면 개발 (목업 모드)
+
+백엔드 서버가 꺼져 있거나 API가 아직 열리지 않았을 때 사용. `.env`에 아래 한 줄 추가 후 서버 다시 켜기 (`npx expo start -c`).
+
+```
+EXPO_PUBLIC_USE_MOCK=true
+```
+
+- 적용 범위: 가입·로그인·비밀번호 찾기 API (`src/api/auth.ts` → `src/api/mock/auth.ts`)
+- 인증 코드: `123456`
+- 가입된 예시 계정: 학번 `20250001` / 비밀번호 `test1234` (목업 전용 값, 실제 서버 계정 아님)
+- 가입 대상이 아닌 학번 예시: 입학 연도(앞 네 자리)가 2015~올해가 아닌 학번 (예: `12345678`)
+- 이미 쓰는 닉네임 예시: `수정이`
+- 목업 데이터는 앱이 켜져 있는 동안만 유지. 새로 가입한 계정은 새로 고침하면 사라짐 (예시 계정은 자동 로그인 확인 가능)
+- 로그인 후 로그아웃: 개발 빌드의 마이 탭 「로그아웃 (개발용)」 버튼
+
 ## 안 열릴 때
 
 | 증상 | 해결 |
@@ -52,10 +68,15 @@
 ```
 src/
   app/              화면(Expo Router, 파일 = 화면)
-    _layout.tsx     루트 레이아웃, Noto Sans KR 폰트 로드, 토스트(ToastProvider)
+    _layout.tsx     루트 레이아웃, 폰트 로드, 토스트, 로그인 상태에 따라 (auth)/(tabs) 전환
     ui-preview.tsx  공통 컴포넌트 미리보기 (개발 빌드에서만, 주소 /ui-preview)
+    (auth)/         로그인 전 화면: 시작 · 가입(학번·인증 코드·프로필) · 로그인 · 비밀번호 찾기
     (tabs)/         하단 탭: 홈(index) · 검색(search) · 글쓰기(write) · 채팅(chat) · 마이(my)
-  api/client.ts     백엔드 API 클라이언트
+    terms/[id].tsx  약관 본문 (로그인 여부와 상관없이 열림)
+  api/client.ts     백엔드 API 클라이언트 (401이면 토큰 갱신 후 다시 요청)
+  api/auth.ts       가입·인증 API (목업 모드면 api/mock/auth.ts)
+  auth/             로그인 상태(AuthProvider·useAuth), 토큰 저장(expo-secure-store)
+  features/auth/    가입·로그인 화면 전용 컴포넌트, 입력 검사, 약관 데이터
   assets/icons/     아이콘 SVG (design/icons 복사본)
   components/       공용 컴포넌트 (TabBar: Figma 하단 탭 바)
     ui/             공통 UI 컴포넌트 (Figma 「컴포넌트」 섹션 기준)

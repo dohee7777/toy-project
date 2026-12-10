@@ -168,7 +168,7 @@ export default function SignupProfileScreen() {
               label="중복 확인"
               variant="secondary"
               onPress={checkNickname}
-              disabled={!nickname || nicknameState === "checking" || nicknameState === "available"}
+              disabled={!nickname || nicknameState === "checking"}
             />
           </View>
           <FieldHelper {...nicknameHelper[nicknameState]} />
@@ -261,15 +261,23 @@ function TermRow({
 }) {
   const c = useColors();
   return (
-    <Pressable role="checkbox" aria-checked={checked} accessibilityLabel={label} onPress={onToggle} style={styles.termRow}>
-      <CheckIcon width={20} height={20} color={checked ? c.icon.brand : c.icon.muted} />
-      <Text numberOfLines={1} style={[typography.body214Regular, styles.flex, { color: c.text.secondary }]}>
-        {label}
-      </Text>
+    <View style={styles.termRow}>
+      <Pressable
+        role="checkbox"
+        aria-checked={checked}
+        accessibilityLabel={label}
+        onPress={onToggle}
+        style={styles.termToggle}
+      >
+        <CheckIcon width={20} height={20} color={checked ? c.icon.brand : c.icon.muted} />
+        <Text numberOfLines={1} style={[typography.body214Regular, styles.flex, { color: c.text.secondary }]}>
+          {label}
+        </Text>
+      </Pressable>
       <Pressable role="button" accessibilityLabel={`${label} 보기`} hitSlop={12} onPress={onOpen}>
         <RightIcon width={20} height={20} color={c.icon.muted} />
       </Pressable>
-    </Pressable>
+    </View>
   );
 }
 
@@ -287,4 +295,5 @@ const styles = StyleSheet.create({
   },
   terms: { marginTop: space.s8, paddingLeft: space.s4 },
   termRow: { flexDirection: "row", alignItems: "center", gap: space.s10, height: 46 },
+  termToggle: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.s10, alignSelf: "stretch" },
 });

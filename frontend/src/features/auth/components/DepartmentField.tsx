@@ -6,6 +6,7 @@ import { radius, space, typography } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
 
 // ON-08 학과 입력칸 (Figma 1:1134). 누르면 학과 선택 시트, 고른 학과는 태그(× 로 빼기)
+// 버튼 안에 버튼(×)을 넣지 않도록 칸 전체를 덮는 누름 영역을 뒤에 깔고 태그를 위에 올림
 type Props = {
   labels: { code: string; name: string }[];
   onPress: () => void;
@@ -15,15 +16,11 @@ type Props = {
 export function DepartmentField({ labels, onPress, onRemove }: Props) {
   const c = useColors();
   return (
-    <Pressable
-      role="button"
-      accessibilityLabel="학과 선택"
-      onPress={onPress}
-      style={[styles.box, { borderColor: c.border.default, backgroundColor: c.bg.default }]}
-    >
+    <View style={[styles.box, { borderColor: c.border.default, backgroundColor: c.bg.default }]}>
+      <Pressable role="button" accessibilityLabel="학과 선택" onPress={onPress} style={StyleSheet.absoluteFill} />
       <View style={styles.tags}>
         {labels.length === 0 ? (
-          <Text style={[typography.body116Regular, { color: c.text.disabled }]}>학과 선택</Text>
+          <Text style={[typography.body116Regular, styles.passThrough, { color: c.text.disabled }]}>학과 선택</Text>
         ) : (
           labels.map(({ code, name }) => (
             <View key={code} style={[styles.tag, { backgroundColor: c.bg.brandSubtle }]}>
@@ -42,8 +39,10 @@ export function DepartmentField({ labels, onPress, onRemove }: Props) {
           ))
         )}
       </View>
-      <DownIcon width={24} height={24} color={c.icon.default} />
-    </Pressable>
+      <View style={styles.passThrough}>
+        <DownIcon width={24} height={24} color={c.icon.default} />
+      </View>
+    </View>
   );
 }
 
@@ -58,8 +57,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.full,
   },
-  tags: { flex: 1, flexDirection: "row", flexWrap: "wrap", gap: space.s6 },
+  passThrough: { pointerEvents: "none" },
+  tags: { pointerEvents: "box-none", flex: 1, flexDirection: "row", flexWrap: "wrap", gap: space.s6 },
   tag: {
+    pointerEvents: "box-none",
     flexDirection: "row",
     alignItems: "center",
     gap: space.s2,
