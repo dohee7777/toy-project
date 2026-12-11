@@ -1,10 +1,12 @@
 package com.sujeong.market.post;
 
+import com.sujeong.market.auth.AuthInterceptor;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
 import com.sujeong.market.meta.MetaController;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -54,7 +56,10 @@ public class PostListController {
             @RequestParam(defaultValue = "latest") String sort,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            HttpServletRequest request) {
+
+        Long userId = (Long) request.getAttribute(AuthInterceptor.USER_ID);
 
         if (direction != null && !"OFFER".equals(direction) && !"REQUEST".equals(direction)) {
             throw bad("direction이 올바르지 않아요.");
@@ -127,7 +132,7 @@ public class PostListController {
         List<Post> page = filtered.subList(from, to);
 
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("items", cardMapper.toCards(page));
+        data.put("items", cardMapper.toCards(page, userId));
         data.put("nextCursor", to < total ? String.valueOf(to) : null);
         return ApiResponse.ok(data);
     }

@@ -98,13 +98,21 @@ public class MetaController {
             new Category("ETC", "기타")
     );
 
-    // 임시 장소 목록: 실제 거래 장소 목록이 정해지면 교체 (id는 글에 저장되므로 바꾸지 않기)
+    // 거래 장소 목록 (팀에서 정한 목록). 앱에는 이 순서대로 보임.
+    // 주의: id는 글에 저장되므로 한 번 정하면 바꾸거나 다른 장소에 다시 쓰지 않기.
+    // 폐지된 id: 5 (운정 학생식당 앞). 새 장소는 12번부터 붙이기.
     private static final List<Place> PLACES = List.of(
-            new Place(1, "SUJEONG", "정문 앞", "수정캠퍼스 정문"),
-            new Place(2, "SUJEONG", "도서관 로비", "도서관 1층 로비"),
+            // 수정캠퍼스
+            new Place(6, "SUJEONG", "성신관 앞", "성신관 입구"),
+            new Place(7, "SUJEONG", "수정관 앞", "수정관 입구"),
+            new Place(2, "SUJEONG", "중앙도서관 앞", "중앙도서관 입구"),
             new Place(3, "SUJEONG", "학생회관 앞", "학생회관 입구"),
-            new Place(4, "UNJEONG", "정문 앞", "운정그린캠퍼스 정문"),
-            new Place(5, "UNJEONG", "학생식당 앞", "학생식당 입구")
+            new Place(1, "SUJEONG", "정문 앞", "수정캠퍼스 정문"),
+            // 운정그린캠퍼스
+            new Place(8, "UNJEONG", "A동", "운정그린캠퍼스 A동"),
+            new Place(9, "UNJEONG", "B동", "운정그린캠퍼스 B동"),
+            new Place(10, "UNJEONG", "C동", "운정그린캠퍼스 C동"),
+            new Place(4, "UNJEONG", "정문 앞", "운정그린캠퍼스 정문")
     );
 
     private static Dept d(String college, String name, String code) {

@@ -35,12 +35,14 @@ public class PostController {
     private final PostRepository postRepository;
     private final UserRepository userRepository;
     private final BumpService bumpService;
+    private final PostLikeRepository likeRepository;
 
     public PostController(PostRepository postRepository, UserRepository userRepository,
-                          BumpService bumpService) {
+                          BumpService bumpService, PostLikeRepository likeRepository) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.bumpService = bumpService;
+        this.likeRepository = likeRepository;
     }
 
     // ---- 요청 모양 (명세 "글 등록 요청") ----
@@ -301,7 +303,7 @@ public class PostController {
         data.put("likeCount", post.getLikeCount());
         data.put("chatCount", post.getChatCount());
         data.put("viewCount", post.getViewCount());
-        data.put("isLiked", false);   // TODO: 찜 기능 만들 때 실제 값으로
+        data.put("isLiked", likeRepository.existsByUserIdAndPostId(userId, post.getId()));
 
         // 연결된 글 (판매·교환 ↔ 대여)
         Map<String, Object> linked = null;

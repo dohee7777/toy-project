@@ -11,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,9 +25,11 @@ public class PostCardMapper {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     private final UserRepository userRepository;
+    private final PostLikeRepository likeRepository;
 
-    public PostCardMapper(UserRepository userRepository) {
+    public PostCardMapper(UserRepository userRepository, PostLikeRepository likeRepository) {
         this.userRepository = userRepository;
+        this.likeRepository = likeRepository;
     }
 
     // 명세 형식: 2026-12-02T10:00:00+09:00 (초 단위까지)
@@ -36,20 +39,35 @@ public class PostCardMapper {
                 .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 
+    // 로그인한 사람을 모르는 경우(isLiked는 항상 false)
     public List<Map<String, Object>> toCards(List<Post> posts) {
+        return toCards(posts, null);
+    }
+
+    // userId가 있으면 그 사람이 찜한 글에 isLiked: true
+    public List<Map<String, Object>> toCards(List<Post> posts, Long userId) {
         Set<Long> authorIds = posts.stream().map(Post::getAuthorId).collect(Collectors.toSet());
         Map<Long, User> users = new HashMap<>();
         for (User u : userRepository.findAllById(authorIds)) {
             users.put(u.getId(), u);
         }
+
+        Set<Long> likedIds = new HashSet<>();
+        if (userId != null && !posts.isEmpty()) {
+            List<Long> postIds = posts.stream().map(Post::getId).toList();
+            for (PostLike like : likeRepository.findByUserIdAndPostIdIn(userId, postIds)) {
+                likedIds.add(like.getPostId());
+            }
+        }
+
         List<Map<String, Object>> cards = new ArrayList<>();
         for (Post p : posts) {
-            cards.add(toCard(p, users));
+            cards.add(toCard(p, users, likedIds.contains(p.getId())));
         }
         return cards;
     }
 
-    private Map<String, Object> toCard(Post p, Map<Long, User> users) {
+    private Map<String, Object> toCard(Post p, Map<Long, User> users, boolean liked) {
         boolean offer = "OFFER".equals(p.getDirection());
         boolean hasSell = p.getMethods().contains("SELL");
         boolean hasRent = p.getMethods().contains("RENT");
@@ -83,7 +101,7 @@ public class PostCardMapper {
         card.put("tags", p.getTags());
         card.put("likeCount", p.getLikeCount());
         card.put("chatCount", p.getChatCount());
-        card.put("isLiked", false);   // TODO: 찜 기능 만들 때 실제 값으로
+        card.put("isLiked", liked);
 
         Map<String, Object> author = null;
         User u = users.get(p.getAuthorId());
