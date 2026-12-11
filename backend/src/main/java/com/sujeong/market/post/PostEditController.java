@@ -30,9 +30,11 @@ public class PostEditController {
             List.of("NO_UNDERLINE", "NO_NOTES", "CLEAN_COVER", "NO_NAME", "NO_DAMAGE");
 
     private final PostRepository postRepository;
+    private final PostLikeRepository likeRepository;
 
-    public PostEditController(PostRepository postRepository) {
+    public PostEditController(PostRepository postRepository, PostLikeRepository likeRepository) {
         this.postRepository = postRepository;
+        this.likeRepository = likeRepository;
     }
 
     // 바뀐 필드만 보냄. 안 보낸(null) 필드는 그대로 둠. direction·methods는 수정 불가.
@@ -230,6 +232,7 @@ public class PostEditController {
             postRepository.findById(post.getLinkedPostId())
                     .ifPresent(other -> other.setLinkedPostId(null));
         }
+        likeRepository.deleteByPostId(post.getId());   // 이 글의 찜 기록도 같이 삭제
         postRepository.delete(post);
 
         Map<String, Object> data = new LinkedHashMap<>();
