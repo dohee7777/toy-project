@@ -27,6 +27,7 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/auth/refresh",
                         "/api/auth/password-reset/**",
                         "/api/users/nickname-check",
+                        "/api/users/nickname-suggestion",
                         "/api/meta/departments"
                 );
     }

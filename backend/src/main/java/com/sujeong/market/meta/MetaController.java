@@ -1,6 +1,8 @@
 package com.sujeong.market.meta;
 
+import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -14,6 +16,10 @@ import java.util.Map;
 public class MetaController {
 
     public record Dept(String college, String name, String code) {}
+
+    public record Category(String code, String name) {}
+
+    public record Place(int id, String campus, String name, String description) {}
 
     // 주의: code는 가입한 유저의 DB에 저장되므로 한 번 정하면 바꾸지 않기. 이름만 고칠 것.
     // 기준: 2027학년도 수시 모집요강(캠퍼스 소개) + 현재 재학생용 AI융합학부
@@ -82,8 +88,43 @@ public class MetaController {
             d("창의융합대학", "창의융합학부", "CFS")
     );
 
+    // 명세 1번 '카테고리 코드' 기준
+    private static final List<Category> CATEGORIES = List.of(
+            new Category("BOOK", "교재·도서"),
+            new Category("CLOTHES", "과잠·의류"),
+            new Category("ELECTRONICS", "전자기기"),
+            new Category("LIVING", "생활·자취"),
+            new Category("ONLINE", "온라인 상품"),
+            new Category("ETC", "기타")
+    );
+
+    // 임시 장소 목록: 실제 거래 장소 목록이 정해지면 교체 (id는 글에 저장되므로 바꾸지 않기)
+    private static final List<Place> PLACES = List.of(
+            new Place(1, "SUJEONG", "정문 앞", "수정캠퍼스 정문"),
+            new Place(2, "SUJEONG", "도서관 로비", "도서관 1층 로비"),
+            new Place(3, "SUJEONG", "학생회관 앞", "학생회관 입구"),
+            new Place(4, "UNJEONG", "정문 앞", "운정그린캠퍼스 정문"),
+            new Place(5, "UNJEONG", "학생식당 앞", "학생식당 입구")
+    );
+
     private static Dept d(String college, String name, String code) {
         return new Dept(college, name, code);
+    }
+
+    // 다른 곳(글 상세 등)에서 이름을 찾을 때 쓰기. 없으면 null
+    public static String departmentName(String code) {
+        for (Dept dept : DEPARTMENTS) {
+            if (dept.code().equals(code)) return dept.name();
+        }
+        return null;
+    }
+
+    public static String placeName(Integer id) {
+        if (id == null) return null;
+        for (Place place : PLACES) {
+            if (place.id() == id) return place.name();
+        }
+        return null;
     }
 
     @GetMapping("/departments")
@@ -94,6 +135,26 @@ public class MetaController {
             String keyword = q.trim().replace(" ", "");
             result = DEPARTMENTS.stream()
                     .filter(dept -> dept.name().contains(keyword))
+                    .toList();
+        }
+        return ApiResponse.ok(Map.<String, Object>of("items", result));
+    }
+
+    @GetMapping("/categories")
+    public ApiResponse<Map<String, Object>> categories() {
+        return ApiResponse.ok(Map.<String, Object>of("items", CATEGORIES));
+    }
+
+    @GetMapping("/places")
+    public ApiResponse<Map<String, Object>> places(
+            @RequestParam(required = false) String campus) {
+        List<Place> result = PLACES;
+        if (campus != null && !campus.isBlank()) {
+            if (!"SUJEONG".equals(campus) && !"UNJEONG".equals(campus)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "캠퍼스 값이 올바르지 않아요.");
+            }
+            result = PLACES.stream()
+                    .filter(place -> place.campus().equals(campus))
                     .toList();
         }
         return ApiResponse.ok(Map.<String, Object>of("items", result));
