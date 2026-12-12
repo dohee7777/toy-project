@@ -34,7 +34,15 @@
         }
       ],
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "글에 올릴 사진을 고르려면 사진 접근을 허용해 주세요",
+          "cameraPermission": "글에 올릴 사진을 찍으려면 카메라 접근을 허용해 주세요",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

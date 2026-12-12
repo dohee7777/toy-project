@@ -23,6 +23,7 @@
    ```
 
    `.env`의 `EXPO_PUBLIC_API_URL`에 백엔드 주소(ngrok 주소, 끝에 `/` 없이) 넣기.
+   글쓰기 사진 업로드는 `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME`·`EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET`도 필요 (값은 팀 채팅 공지).
    - 주소가 바뀌면 `.env`를 고친 뒤 개발 서버 다시 켜기
 
 3. 개발 서버 실행
@@ -50,6 +51,9 @@ EXPO_PUBLIC_USE_MOCK=true
 - 목업 데이터는 앱이 켜져 있는 동안만 유지. 새로 가입한 계정은 새로 고침하면 사라짐 (예시 계정은 자동 로그인 확인 가능)
 - 로그인 후 로그아웃: 개발 빌드의 마이 탭 「로그아웃 (개발용)」 버튼
 - 글 목록: 예시 글 25개(사진 없음, 회색 자리). 검색 결과 없음 확인용 검색어 예시: `없는물건`
+- 글쓰기: 사진은 Cloudinary에 올리지 않고 폰 안 사진을 그대로 사용. 올린 글은 앱이 켜져 있는 동안 목록·상세에 보임
+  - AI 추천: 제목 입력 후 3초 뒤 카테고리·태그 추천. 제목에 `렌즈`·`의약품`이 들어가면 금지 품목 안내
+  - 등록 완료 매칭: 제목에 `계산기`가 들어가면 매칭 글이 보임
 
 ## 안 열릴 때
 
@@ -75,14 +79,18 @@ src/
     (tabs)/         하단 탭: 홈(index) · 검색(search) · 글쓰기(write) · 채팅(chat) · 마이(my)
       search/       검색 탭: 검색(index, SR-01) → 검색 결과(results, HM-03)
     browse.tsx      홈 [전체 보기] 목록 (검색 결과 화면을 나눔만·대여만 조건으로 엶)
-    posts/[id].tsx  글 상세 (fe/post-detail 전까지 빈 화면)
+    posts/[id].tsx  글 상세
+    posts/write.tsx 글쓰기 · 글 수정(?editId=). 탭 바 [글쓰기]를 누르면 위에 뜸
+    posts/write-done.tsx 등록 완료
     terms/[id].tsx  약관 본문 (로그인 여부와 상관없이 열림)
   api/client.ts     백엔드 API 클라이언트 (401이면 토큰 갱신 후 다시 요청)
   api/auth.ts       가입·인증 API (목업 모드면 api/mock/auth.ts)
-  api/posts.ts      글 목록·검색·카테고리·알림 수 API (목업 모드면 api/mock/posts.ts)
+  api/posts.ts      글 목록·검색·상세·등록·수정 API (목업 모드면 api/mock/posts.ts)
+  api/upload.ts     사진 업로드 (Cloudinary, unsigned preset)
   auth/             로그인 상태(AuthProvider·useAuth), 토큰 저장(expo-secure-store)
   features/auth/    가입·로그인 화면 전용 컴포넌트, 입력 검사, 약관 데이터
   features/posts/   글 카드(검색 카드·최신 글 카드·나눔·대여 줄·스켈레톤), 가격·시간 표시 규칙, 목록 불러오기
+  features/write/   글쓰기·글 수정(WR-01·03)·등록 완료(WR-02) 화면, 입력 검사, 바텀시트(카테고리·대여 기간·거래 장소·날짜)
   features/search/  검색 결과 화면, 필터·정렬·캠퍼스 바텀시트, 검색 조건 저장, 최근 검색어(기기 저장)
   assets/icons/     아이콘 SVG (design/icons 복사본)
   components/       공용 컴포넌트 (TabBar: Figma 하단 탭 바)

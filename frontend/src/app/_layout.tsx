@@ -56,6 +56,8 @@ function RootNavigator() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="posts/[id]" />
+        <Stack.Screen name="posts/write" options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="posts/write-done" options={{ animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="browse" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>

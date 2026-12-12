@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   Pressable,
@@ -30,6 +30,7 @@ import { MenuSheet, type MenuItem } from "../components/MenuSheet";
 import {
   CAMPUS_NAME,
   CATEGORY_NAME,
+  desiredRentLabel,
   detailPrice,
   isFinished,
   METHOD_LABEL,
@@ -39,14 +40,14 @@ import {
   STATUS_LABEL,
   statusOptions,
 } from "../format";
-import { patchPost, useLike } from "../postStore";
+import { consumePostEdited, patchPost, useLike } from "../postStore";
 import { useOtherPostMenu } from "../useOtherPostMenu";
 import { PhotoPager } from "./PhotoPager";
 import { StatusSheet } from "./StatusSheet";
 
 // PO-01 글 상세 (Figma 1:1475 외 변형 7개, 더보기 1:2154, 하단 버튼 개발 메모 1:2471)
 // 한 화면에서 데이터로 나눔: 판매·교환 / 대여 / 나눔 / 대여 중인 판매 글 / 온라인 / 구해요 / 내 글 / 끝난 글
-// 아직 없는 화면(채팅·교환 제안·글 수정·상대 프로필)은 누르면 "준비 중" 안내
+// 아직 없는 화면(채팅·교환 제안·상대 프로필)은 누르면 "준비 중" 안내
 const BUMP_LIMIT = 5;
 // 사진 위에 떠 있는 막대라 iOS 기본 내비게이션 막대 높이(44)로 낮춤 (공통 AppBar는 56)
 const HEADER_HEIGHT = 44;
@@ -83,6 +84,13 @@ export function PostDetailScreen({ id }: { id: number }) {
       alive = false;
     };
   }, [id, attempt]);
+
+  // 글 수정 화면에서 돌아오면 바뀐 내용을 다시 불러옴
+  useFocusEffect(
+    useCallback(() => {
+      if (consumePostEdited(id)) setAttempt((a) => a + 1);
+    }, [id]),
+  );
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
@@ -211,7 +219,7 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
 
   const myMenu: MenuItem[] = [
     { label: "끌올", value: `오늘 ${remaining}/${BUMP_LIMIT}`, onPress: bump },
-    { label: "글 수정", onPress: () => soon("글 수정") },
+    { label: "글 수정", onPress: () => router.push({ pathname: "/posts/write", params: { editId: String(post.id) } }) },
     { label: "상태 변경", onPress: openStatus },
     { label: "삭제", danger: true, onPress: () => setDeleteOpen(true) },
   ];
@@ -223,10 +231,15 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
   const methods = [...post.methods, ...(post.linkedPost?.methods ?? [])].filter((m, i, a) => a.indexOf(m) === i);
   const showRentCount = !!post.rent || !!post.linkedPost?.methods.includes("RENT");
 
+  const rentDuration = rentDurationLabel(post);
+  const desiredRent = desiredRentLabel(post);
+  const conditionNote = post.condition?.note?.trim();
+
   const infoRows: { label: string; value: string; accent?: boolean }[] = [
     { label: "카테고리", value: CATEGORY_NAME[post.category] },
     ...(showRentCount ? [{ label: "대여 이력", value: `${post.rentCount}회`, accent: true }] : []),
-    ...(post.rent ? [{ label: "대여 기간", value: rentDurationLabel(post)! }] : []),
+    ...(desiredRent ? [{ label: "희망 대여료", value: desiredRent }] : []),
+    ...(rentDuration ? [{ label: "대여 기간", value: rentDuration }] : []),
     ...(post.neededDate ? [{ label: "필요한 날짜", value: `${monthDay(post.neededDate)}까지` }] : []),
     ...(!post.isOnline && post.place
       ? [{ label: "거래 장소", value: `${CAMPUS_NAME[post.campus]} · ${post.place.name}` }]
@@ -257,10 +270,11 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
         </View>
 
         <View style={styles.content}>
-          {/* 작성자 줄. 별점은 후기(⭐ 후순위)가 생기면 추가 */}
+          {/* 작성자 줄. 별점은 후기(⭐ 후순위)가 생기면 추가. 작성자를 찾지 못하면(null) "알 수 없는 사용자"로 누를 수 없게 */}
           <Pressable
             role="button"
-            accessibilityLabel={`${post.author.nickname} 프로필`}
+            accessibilityLabel={post.author ? `${post.author.nickname} 프로필` : "알 수 없는 사용자"}
+            disabled={!post.author}
             onPress={() => soon("프로필 보기")}
             style={({ pressed }) => [styles.seller, pressed && { opacity: 0.6 }]}
           >
@@ -268,15 +282,17 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
             <View style={styles.sellerText}>
               <View style={styles.row6}>
                 <Text numberOfLines={1} style={[typography.body116Medium, styles.shrink, { color: c.text.primary }]}>
-                  {post.isMine ? `나 (${post.author.nickname})` : post.author.nickname}
+                  {!post.author ? "알 수 없는 사용자" : post.isMine ? `나 (${post.author.nickname})` : post.author.nickname}
                 </Text>
-                <Badge variant="department" label={post.author.departmentBadge} />
+                {post.author?.departmentBadge ? <Badge variant="department" label={post.author.departmentBadge} /> : null}
               </View>
-              <Text style={[typography.body312Regular, { color: c.text.tertiary }]}>
-                거래 완료 {post.author.completedCount}
-              </Text>
+              {post.author ? (
+                <Text style={[typography.body312Regular, { color: c.text.tertiary }]}>
+                  거래 완료 {post.author.completedCount}
+                </Text>
+              ) : null}
             </View>
-            <RightIcon width={20} height={20} color={c.icon.secondary} />
+            {post.author ? <RightIcon width={20} height={20} color={c.icon.secondary} /> : null}
           </Pressable>
 
           <View style={styles.badges}>
@@ -314,10 +330,10 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
             <Banner text="채팅으로 신청하면 작성자가 받을 사람을 골라요" />
           ) : null}
 
-          {post.condition && !post.isOnline ? (
+          {conditionNote && !post.isOnline ? (
             <View style={[styles.box, { backgroundColor: c.bg.subtle }]}>
               <Text style={[typography.body214Bold, { color: c.text.primary }]}>상태</Text>
-              <Text style={[typography.body214Regular, { color: c.text.secondary }]}>{post.condition.note}</Text>
+              <Text style={[typography.body214Regular, { color: c.text.secondary }]}>{conditionNote}</Text>
             </View>
           ) : null}
 

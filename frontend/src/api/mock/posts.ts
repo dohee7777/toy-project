@@ -4,19 +4,26 @@
 // - 글 상세(PO-01) 확인용 글: 공학용 계산기(판매·교환, 연결된 대여 글이 대여 중), 학사모 대여(무료 대여),
 //   전자레인지 나눔해요(나눔), 폰트 파일(온라인), 자료구조 교재 구해요(구해요), 노트북 거치대(판매 완료)
 // - 내 글(목업 계정 20250001 = 수정123): C언어 입문 교재, 빔 프로젝터 대여
+// - 글쓰기(WR-01): 등록·수정한 글은 앱이 켜져 있는 동안 목록·상세에 보임
+//   AI 추천 확인용: 제목에 "렌즈"·"의약품"이 들어가면 금지 품목, "계산기"·"교재" 등은 카테고리·태그 추천
+//   등록 완료 매칭 확인용: 제목에 "계산기"가 들어가면 매칭 글이 보임
 
 import type { Campus } from "../auth";
 import { ApiError } from "../client";
 import type {
+  AiSuggestion,
   BookCondition,
   Category,
   CategoryCode,
+  CreatePostRequest,
   Method,
+  Place,
   PostCard,
   PostDetail,
   PostQuery,
   PostsApi,
   PostStatus,
+  UpdatePostRequest,
 } from "../posts";
 
 const categories: Category[] = [
@@ -229,7 +236,269 @@ export const mockPostsApi: PostsApi = {
     const p = find(id, true);
     posts.splice(posts.indexOf(p), 1);
   },
+
+  async createPost(body) {
+    await wait(700);
+    checkProhibited(body.title, body.description);
+    const offer = body.direction === "OFFER";
+    const hasRent = body.methods.includes("RENT");
+    const main = offer ? body.methods.filter((m) => m !== "RENT") : body.methods;
+    // 내놓아요에서 판매·교환과 대여를 같이 고르면 대여 글이 따로 생기고 서로 연결됨
+    const first = addPost(body, main.length > 0 ? main : ["RENT"]);
+    let linked: PostCard | null = null;
+    if (offer && hasRent && main.length > 0) {
+      linked = addPost(body, ["RENT"]);
+      link(first, linked);
+    }
+    return { postId: first.id, linkedPostId: linked?.id ?? null };
+  },
+
+  async updatePost(id, body) {
+    await wait(600);
+    if (body.title !== undefined || body.description !== undefined) {
+      const d = toDetail(find(id, true));
+      checkProhibited(body.title ?? d.title, body.description ?? d.description);
+    }
+    const card = find(id, true);
+    if (card.status === "CLOSED") throw new ApiError("INVALID_STATE", "마감된 글은 수정할 수 없어요.", 409);
+    applyUpdate(card, body, true);
+    const linkedId = toDetail(card).linkedPost?.id;
+    const linked = linkedId != null ? posts.find((x) => x.id === linkedId) : undefined;
+    // 제목·설명·사진·장소 같은 공통 필드는 연결된 글에도 같이 (가격·대여 기간은 이 글만)
+    if (linked) applyUpdate(linked, body, false);
+    return { postId: id };
+  },
+
+  async getPlaces(campus) {
+    await wait(150);
+    return { items: campus ? places.filter((p) => p.campus === campus) : places };
+  },
+
+  async aiSuggest({ title, description }) {
+    await wait(700);
+    return suggest(title, description);
+  },
+
+  async getMatches(id) {
+    await wait(400);
+    const p = find(id);
+    if (!p.title.includes("계산기")) return { notifiedCount: 0, items: [] };
+    const items = posts.filter((x) => x.direction !== p.direction && x.title.includes("계산기")).slice(0, 2);
+    return { notifiedCount: p.direction === "OFFER" ? items.length : undefined, items };
+  },
 };
+
+// ---- 글쓰기 (WR-01·WR-03) ----
+
+// 거래 장소 (BE 목록과 같은 값. 서버 목록이 바뀌면 같이 고칠 것)
+const places: Place[] = [
+  { id: 6, campus: "SUJEONG", name: "성신관 앞", description: "성신관 입구" },
+  { id: 7, campus: "SUJEONG", name: "수정관 앞", description: "수정관 입구" },
+  { id: 2, campus: "SUJEONG", name: "중앙도서관 앞", description: "중앙도서관 입구" },
+  { id: 3, campus: "SUJEONG", name: "학생회관 앞", description: "학생회관 입구" },
+  { id: 1, campus: "SUJEONG", name: "정문 앞", description: "수정캠퍼스 정문" },
+  { id: 8, campus: "UNJEONG", name: "A동", description: "운정그린캠퍼스 A동" },
+  { id: 9, campus: "UNJEONG", name: "B동", description: "운정그린캠퍼스 B동" },
+  { id: 10, campus: "UNJEONG", name: "C동", description: "운정그린캠퍼스 C동" },
+  { id: 4, campus: "UNJEONG", name: "정문 앞", description: "운정그린캠퍼스 정문" },
+];
+
+// 등록·수정한 글의 상세 값 (예시 글은 seeds 에서 만들고, 새 글은 여기에 그대로 저장)
+const customDetails = new Map<number, PostDetail>();
+let nextId = 1000;
+
+function addPost(body: CreatePostRequest, methods: Method[]): PostCard {
+  const id = nextId++;
+  const offer = body.direction === "OFFER";
+  const isRentPost = methods.includes("RENT");
+  const sellPrice = methods.includes("SELL") ? (body.sell?.price ?? null) : null;
+  const rentPrice = offer ? (body.rent?.price ?? null) : (body.rent?.desiredPrice ?? null);
+  const price = offer
+    ? isRentPost
+      ? rentPrice
+      : sellPrice
+    : (body.buy?.desiredPrice ?? (methods.includes("RENT") ? rentPrice : null));
+  const period =
+    isRentPost && body.rent?.minDuration && body.rent.maxDuration && body.rent.durationUnit
+      ? { min: body.rent.minDuration, max: body.rent.maxDuration, unit: body.rent.durationUnit }
+      : null;
+  const now = new Date().toISOString();
+  const card: PostCard = {
+    id,
+    direction: body.direction,
+    methods,
+    title: body.title.trim(),
+    thumbnailUrl: body.imageUrls[0] ?? null,
+    price,
+    isGiveaway: offer && methods.includes("SELL") && price === 0,
+    isFreeRental: offer && isRentPost && price === 0,
+    rentPeriod: period,
+    status: !offer ? "OPEN" : isRentPost ? "AVAILABLE" : "ON_SALE",
+    campus: body.campus,
+    isOnline: body.isOnline,
+    tags: body.tags,
+    likeCount: 0,
+    chatCount: 0,
+    isLiked: false,
+    author: MY_AUTHOR,
+    bumpedAt: null,
+    createdAt: now,
+  };
+  posts.unshift(card);
+  bookConditions.set(id, body.condition?.book ?? []);
+  categoryOf.set(id, body.category);
+  const place = body.placeId != null ? places.find((x) => x.id === body.placeId) : undefined;
+  customDetails.set(id, {
+    id,
+    direction: body.direction,
+    methods,
+    title: card.title,
+    description: body.description,
+    imageUrls: body.imageUrls,
+    category: body.category,
+    tags: body.tags,
+    campus: body.campus,
+    isOnline: body.isOnline,
+    place: !body.isOnline && place ? { id: place.id, name: place.name } : null,
+    condition: { note: body.condition?.note ?? null, book: body.condition?.book ?? [] },
+    price,
+    originalPrice: methods.includes("SELL") ? (body.sell?.originalPrice ?? null) : null,
+    isGiveaway: card.isGiveaway,
+    wantedTags: methods.includes("EXCHANGE") ? (body.exchange?.wantedTags ?? []) : [],
+    rent: isRentPost
+      ? {
+          ...(offer ? { price: rentPrice ?? 0 } : { desiredPrice: rentPrice }),
+          minDuration: period?.min ?? null,
+          maxDuration: period?.max ?? null,
+          durationUnit: period?.unit ?? null,
+        }
+      : null,
+    rentCount: 0,
+    neededDate: offer ? null : (body.neededDate ?? null),
+    status: card.status,
+    createdAt: now,
+    bumpedAt: null,
+    likeCount: 0,
+    chatCount: 0,
+    viewCount: 0,
+    isLiked: false,
+    linkedPost: null,
+    author: { ...MY_AUTHOR, completedCount: 12 },
+    isMine: true,
+    bump: null,
+  });
+  return card;
+}
+
+function link(a: PostCard, b: PostCard) {
+  const da = customDetails.get(a.id)!;
+  const db = customDetails.get(b.id)!;
+  da.linkedPost = { id: b.id, methods: b.methods, title: b.title, price: b.price, status: b.status, dueDate: null };
+  db.linkedPost = { id: a.id, methods: a.methods, title: a.title, price: a.price, status: a.status, dueDate: null };
+}
+
+function applyUpdate(card: PostCard, body: UpdatePostRequest, own: boolean) {
+  const d = toDetail(card);
+  const next: PostDetail = { ...d };
+  if (body.title !== undefined) next.title = card.title = body.title.trim();
+  if (body.description !== undefined) next.description = body.description;
+  if (body.category !== undefined) {
+    next.category = body.category;
+    categoryOf.set(card.id, body.category);
+  }
+  if (body.tags !== undefined) next.tags = card.tags = body.tags;
+  if (body.imageUrls !== undefined) {
+    next.imageUrls = body.imageUrls;
+    card.thumbnailUrl = body.imageUrls[0] ?? null;
+  }
+  if (body.campus !== undefined) next.campus = card.campus = body.campus;
+  if (body.isOnline !== undefined) next.isOnline = card.isOnline = body.isOnline;
+  if (next.isOnline) next.place = null;
+  else if (body.placeId != null) {
+    const place = places.find((x) => x.id === body.placeId);
+    next.place = place ? { id: place.id, name: place.name } : null;
+  }
+  if (body.condition?.book) {
+    next.condition = { note: next.condition?.note ?? "", book: body.condition.book };
+    bookConditions.set(card.id, body.condition.book);
+  }
+  if (body.neededDate !== undefined) next.neededDate = body.neededDate;
+  if (own) {
+    if (body.sell && card.methods.includes("SELL")) {
+      next.price = card.price = body.sell.price;
+      next.originalPrice = body.sell.originalPrice ?? null;
+      next.isGiveaway = card.isGiveaway = card.direction === "OFFER" && body.sell.price === 0;
+    }
+    if (body.exchange && card.methods.includes("EXCHANGE")) next.wantedTags = body.exchange.wantedTags;
+    if (body.buy && card.methods.includes("BUY")) next.price = card.price = body.buy.desiredPrice ?? null;
+    if (body.rent && card.methods.includes("RENT") && next.rent) {
+      const r = body.rent;
+      const rentPrice = card.direction === "OFFER" ? r.price : r.desiredPrice;
+      next.rent = {
+        ...next.rent,
+        ...(card.direction === "OFFER" ? { price: rentPrice ?? 0 } : { desiredPrice: rentPrice ?? null }),
+        minDuration: r.minDuration ?? null,
+        maxDuration: r.maxDuration ?? null,
+        durationUnit: r.durationUnit ?? null,
+      };
+      if (card.direction === "OFFER" || !card.methods.includes("BUY")) next.price = card.price = rentPrice ?? null;
+      card.isFreeRental = card.direction === "OFFER" && rentPrice === 0;
+      card.rentPeriod =
+        r.minDuration && r.maxDuration && r.durationUnit ? { min: r.minDuration, max: r.maxDuration, unit: r.durationUnit } : null;
+    }
+  }
+  if (next.linkedPost) next.linkedPost = { ...next.linkedPost };
+  customDetails.set(card.id, next);
+}
+
+const PROHIBITED_WORDS: { word: string; type: string; item: string }[] = [
+  { word: "렌즈", type: "CONTACT_LENS", item: "콘택트렌즈" },
+  { word: "의약품", type: "MEDICINE_MEDICAL", item: "의약품" },
+];
+
+function findProhibited(text: string) {
+  return PROHIBITED_WORDS.find((w) => text.includes(w.word)) ?? null;
+}
+
+function checkProhibited(title: string, description: string) {
+  const hit = findProhibited(`${title} ${description}`);
+  if (hit) throw new ApiError("PROHIBITED_ITEM", `${hit.item}은 교내 거래 금지 품목이에요.`, 400);
+}
+
+const CATEGORY_WORDS: [CategoryCode, string[]][] = [
+  ["BOOK", ["교재", "책", "도서", "전공"]],
+  ["CLOTHES", ["과잠", "옷", "후드", "학사모"]],
+  ["ELECTRONICS", ["계산기", "노트북", "배터리", "충전기", "아이패드", "모니터"]],
+  ["LIVING", ["전자레인지", "선풍기", "자취", "의자"]],
+  ["ONLINE", ["기프티콘", "쿠폰", "파일"]],
+];
+
+function suggest(title: string, description: string): AiSuggestion {
+  const text = `${title} ${description}`;
+  const hit = findProhibited(text);
+  const category = CATEGORY_WORDS.find(([, words]) => words.some((w) => text.includes(w)))?.[0] ?? "ETC";
+  const words = title
+    .split(/[\s,·()]+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 2 && w.length <= 20);
+  const extra: Record<CategoryCode, string[]> = {
+    BOOK: ["전공책", "교재"],
+    CLOTHES: ["과잠"],
+    ELECTRONICS: ["공학수학", "계산기"],
+    LIVING: ["자취템"],
+    ONLINE: ["기프티콘"],
+    ETC: [],
+  };
+  const tags = [...words, ...extra[category]].filter((t, i, a) => a.indexOf(t) === i).slice(0, 5);
+  return {
+    checkId: `mock-${Date.now()}`,
+    category,
+    tags,
+    prohibited: hit
+      ? { isProhibited: true, item: hit.item, type: hit.type, reason: `${hit.item}은 교내 거래 금지 품목이에요` }
+      : { isProhibited: false, item: null, type: null, reason: null },
+  };
+}
 
 // ---- 글 상세 (PO-01) ----
 
@@ -260,6 +529,19 @@ function canChange(from: PostStatus, to: PostStatus) {
 }
 
 function toDetail(p: PostCard): PostDetail {
+  const custom = customDetails.get(p.id);
+  if (custom) {
+    const linkedCard = custom.linkedPost ? posts.find((x) => x.id === custom.linkedPost!.id) : undefined;
+    return {
+      ...custom,
+      status: p.status,
+      bumpedAt: p.bumpedAt,
+      likeCount: p.likeCount,
+      isLiked: p.isLiked,
+      linkedPost: custom.linkedPost && linkedCard ? { ...custom.linkedPost, status: linkedCard.status } : null,
+      bump: { remainingToday: bumpsLeft, nextAvailableAt: nextBumpAt(p) },
+    };
+  }
   const i = p.id - 100;
   const s = seeds[i];
   const isRent = p.methods.includes("RENT") && p.direction === "OFFER";
@@ -285,9 +567,20 @@ function toDetail(p: PostCard): PostDetail {
     originalPrice: s.original ?? null,
     isGiveaway: p.isGiveaway,
     wantedTags: s.wanted ?? [],
-    rent:
-      isRent && p.rentPeriod
-        ? { price: p.price ?? 0, minDuration: p.rentPeriod.min, maxDuration: p.rentPeriod.max, durationUnit: p.rentPeriod.unit }
+    rent: isRent
+      ? {
+          price: p.price ?? 0,
+          minDuration: p.rentPeriod?.min ?? null,
+          maxDuration: p.rentPeriod?.max ?? null,
+          durationUnit: p.rentPeriod?.unit ?? null,
+        }
+      : p.methods.includes("RENT")
+        ? {
+            desiredPrice: p.methods.includes("BUY") ? null : p.price,
+            minDuration: p.rentPeriod?.min ?? null,
+            maxDuration: p.rentPeriod?.max ?? null,
+            durationUnit: p.rentPeriod?.unit ?? null,
+          }
         : null,
     rentCount: isRent || linkedCard?.methods.includes("RENT") ? 3 : 0,
     neededDate: s.needed ?? null,
