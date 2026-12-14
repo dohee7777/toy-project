@@ -19,10 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -34,17 +31,18 @@ import java.util.Map;
 public class UserController {
 
     private static final String IMAGE_PREFIX = "https://res.cloudinary.com/o7vmjg6n/";
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     private final UserRepository userRepository;
     private final PostRepository postRepository;
     private final PostLikeRepository likeRepository;
+    private final ReverifyPolicy reverifyPolicy;
 
     public UserController(UserRepository userRepository, PostRepository postRepository,
-                          PostLikeRepository likeRepository) {
+                          PostLikeRepository likeRepository, ReverifyPolicy reverifyPolicy) {
         this.userRepository = userRepository;
         this.postRepository = postRepository;
         this.likeRepository = likeRepository;
+        this.reverifyPolicy = reverifyPolicy;
     }
 
     // 바뀐 필드만 보냄. 안 보낸(null) 필드는 그대로 둠. profileImageUrl·bio는 ""를 보내면 지워짐.
@@ -173,7 +171,7 @@ public class UserController {
         data.put("cancelCount", user.getCancelCount());
         data.put("freeTimeRegistered", false);   // TODO: 공강 기능 만들 때 실제 값으로
         data.put("verifyStatus", user.getVerifyStatus());
-        data.put("isReverifyPeriod", isReverifyPeriod(user));
+        data.put("isReverifyPeriod", reverifyPolicy.isPeriod(user));
 
         long myPosts = postRepository.findAll().stream()
                 .filter(p -> user.getId().equals(p.getAuthorId())).count();
@@ -194,21 +192,5 @@ public class UserController {
         }
         data.put("suspension", suspension);
         return data;
-    }
-
-    // 재인증 기간: 매년 4월은 전원, 학번상 4학년 이상(현재 연도 - 입학 연도 >= 3)은 3월·9월도 대상
-    private static boolean isReverifyPeriod(User user) {
-        LocalDate today = LocalDate.now(SEOUL);
-        int month = today.getMonthValue();
-        if (month == 4) return true;
-        if (month == 3 || month == 9) {
-            try {
-                int admissionYear = Integer.parseInt(user.getStudentId().substring(0, 4));
-                return today.getYear() - admissionYear >= 3;
-            } catch (NumberFormatException | IndexOutOfBoundsException e) {
-                return false;
-            }
-        }
-        return false;
     }
 }

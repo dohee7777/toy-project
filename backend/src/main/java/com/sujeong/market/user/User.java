@@ -47,6 +47,9 @@ public class User {
 
     private LocalDateTime lastSeenAt; // 마지막 접속 (없으면 가입 시각으로 보여줌)
 
+    // ---- 재인증 ----
+    private LocalDateTime reverifiedAt; // 마지막으로 재인증한 시각 (없으면 한 적 없음)
+
     protected User() {
     }
 
@@ -72,6 +75,7 @@ public class User {
     public int getCompletedCount() { return completedCount; }
     public int getCancelCount() { return cancelCount; }
     public LocalDateTime getLastSeenAt() { return lastSeenAt; }
+    public LocalDateTime getReverifiedAt() { return reverifiedAt; }
 
     public void changePasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
@@ -84,4 +88,13 @@ public class User {
     public void changeProfileImageUrl(String profileImageUrl) { this.profileImageUrl = profileImageUrl; }
     public void changeBio(String bio) { this.bio = bio; }
     public void touchLastSeen() { this.lastSeenAt = LocalDateTime.now(); }
+
+    // ---- 계정 상태 (재인증·졸업·탈퇴) ----
+    public void changeVerifyStatus(String verifyStatus) { this.verifyStatus = verifyStatus; }
+
+    // 재인증 성공: 상태를 정상으로 돌리고 재인증 시각을 기록
+    public void markReverified() {
+        this.verifyStatus = "NORMAL";
+        this.reverifiedAt = LocalDateTime.now();
+    }
 }
