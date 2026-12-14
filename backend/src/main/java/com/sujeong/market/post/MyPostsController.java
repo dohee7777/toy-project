@@ -39,11 +39,12 @@ public class MyPostsController {
         return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", message);
     }
 
+    // status는 여러 개 가능: status=ON_SALE,AVAILABLE (쉼표) 또는 status=A&status=B
     @GetMapping("/posts")
     @Transactional(readOnly = true)
     public ApiResponse<Map<String, Object>> myPosts(
             @RequestParam(required = false) String direction,
-            @RequestParam(required = false) String status,
+            @RequestParam(required = false) List<String> status,
             @RequestParam(defaultValue = "latest") String sort,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
@@ -55,8 +56,10 @@ public class MyPostsController {
         if (direction != null && !"OFFER".equals(direction) && !"REQUEST".equals(direction)) {
             throw bad("direction이 올바르지 않아요.");
         }
-        if (status != null && !STATUSES.contains(status)) {
-            throw bad("status가 올바르지 않아요.");
+        if (status != null) {
+            for (String s : status) {
+                if (!STATUSES.contains(s)) throw bad("status가 올바르지 않아요.");
+            }
         }
         if (!"latest".equals(sort) && !"price".equals(sort)) {
             throw bad("sort가 올바르지 않아요.");
@@ -88,7 +91,7 @@ public class MyPostsController {
         List<Post> filtered = postRepository.findAll().stream()
                 .filter(p -> userId.equals(p.getAuthorId()))
                 .filter(p -> direction == null || direction.equals(p.getDirection()))
-                .filter(p -> status == null || status.equals(p.getStatus()))
+                .filter(p -> status == null || status.isEmpty() || status.contains(p.getStatus()))
                 .filter(p -> keyword.isEmpty() || matchesKeyword(p, keyword))
                 .sorted(order)
                 .toList();
