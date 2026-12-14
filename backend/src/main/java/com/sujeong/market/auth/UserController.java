@@ -2,6 +2,7 @@ package com.sujeong.market.auth;
 
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
+import com.sujeong.market.freetime.FreeTimeRepository;
 import com.sujeong.market.meta.MetaController;
 import com.sujeong.market.post.PostCardMapper;
 import com.sujeong.market.post.PostLikeRepository;
@@ -36,13 +37,16 @@ public class UserController {
     private final PostRepository postRepository;
     private final PostLikeRepository likeRepository;
     private final ReverifyPolicy reverifyPolicy;
+    private final FreeTimeRepository freeTimeRepository;
 
     public UserController(UserRepository userRepository, PostRepository postRepository,
-                          PostLikeRepository likeRepository, ReverifyPolicy reverifyPolicy) {
+                          PostLikeRepository likeRepository, ReverifyPolicy reverifyPolicy,
+                          FreeTimeRepository freeTimeRepository) {
         this.userRepository = userRepository;
         this.postRepository = postRepository;
         this.likeRepository = likeRepository;
         this.reverifyPolicy = reverifyPolicy;
+        this.freeTimeRepository = freeTimeRepository;
     }
 
     // 바뀐 필드만 보냄. 안 보낸(null) 필드는 그대로 둠. profileImageUrl·bio는 ""를 보내면 지워짐.
@@ -169,7 +173,7 @@ public class UserController {
         data.put("bio", user.getBio());
         data.put("completedCount", user.getCompletedCount());
         data.put("cancelCount", user.getCancelCount());
-        data.put("freeTimeRegistered", false);   // TODO: 공강 기능 만들 때 실제 값으로
+        data.put("freeTimeRegistered", freeTimeRepository.existsByUserId(user.getId()));
         data.put("verifyStatus", user.getVerifyStatus());
         data.put("isReverifyPeriod", reverifyPolicy.isPeriod(user));
 
