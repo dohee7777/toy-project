@@ -3,7 +3,7 @@
 // - 검색 결과 없음 확인용 검색어 예시: 없는물건
 // - 글 상세(PO-01) 확인용 글: 공학용 계산기(판매·교환, 연결된 대여 글이 대여 중), 학사모 대여(무료 대여),
 //   전자레인지 나눔해요(나눔), 폰트 파일(온라인), 자료구조 교재 구해요(구해요), 노트북 거치대(판매 완료)
-// - 내 글(목업 계정 20250001 = 수정123): C언어 입문 교재, 빔 프로젝터 대여
+// - 내 글(목업 계정 20250001 = 수정123): C언어 입문 교재, 빔 프로젝터 대여, 캘리그라피 펜 세트(나눔)
 // - 글쓰기(WR-01): 등록·수정한 글은 앱이 켜져 있는 동안 목록·상세에 보임
 //   AI 추천 확인용: 제목에 "렌즈"·"의약품"이 들어가면 금지 품목, "계산기"·"교재" 등은 카테고리·태그 추천
 //   등록 완료 매칭 확인용: 제목에 "계산기"가 들어가면 매칭 글이 보임
@@ -62,7 +62,7 @@ type Seed = {
 // 위에서부터 최신 글
 const seeds: Seed[] = [
   { title: "공학용 계산기", methods: ["SELL", "EXCHANGE"], price: 15000, original: 30000, category: "ELECTRONICS", tags: ["컴퓨터공학과", "공학수학"], note: "사용감 적음 · 기능 이상 없음", wanted: ["자료구조", "C언어 교재"], place: "도서관 앞", link: 2 },
-  { title: "캘리그라피 펜 세트", methods: ["SELL"], price: 0, category: "LIVING" },
+  { title: "캘리그라피 펜 세트", methods: ["SELL"], price: 0, category: "LIVING", mine: true },
   { title: "공학용 계산기 빌려드려요", methods: ["RENT"], price: 1000, category: "ELECTRONICS", rent: [1, 7], status: "RENTING", tags: ["공학용계산기"], link: 0, due: "2026-12-10" },
   { title: "자료구조 교재 (OOO 교수님 수업)", methods: ["SELL", "EXCHANGE"], price: 12000, category: "BOOK", status: "RESERVED", campus: "UNJEONG", tags: ["자료구조", "전공책"], book: ["NO_NAME", "NO_DAMAGE"], wanted: ["C언어"] },
   { title: "전자레인지 나눔해요", methods: ["SELL"], price: 0, category: "LIVING", note: "작동 잘 됨 · 겉면 긁힘 조금", place: "기숙사 1동 앞" },

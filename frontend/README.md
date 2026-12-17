@@ -43,7 +43,7 @@
 EXPO_PUBLIC_USE_MOCK=true
 ```
 
-- 적용 범위: 가입·로그인·비밀번호 찾기 API (`src/api/auth.ts` → `src/api/mock/auth.ts`), 글 목록·검색·카테고리·알림 수 API (`src/api/posts.ts` → `src/api/mock/posts.ts`)
+- 적용 범위: 가입·로그인·비밀번호 찾기 API (`src/api/auth.ts` → `src/api/mock/auth.ts`), 글 목록·검색·카테고리·알림 수 API (`src/api/posts.ts` → `src/api/mock/posts.ts`), 채팅 API·실시간 연결
 - 인증 코드: `123456`
 - 가입된 예시 계정: 학번 `20250001` / 비밀번호 `test1234` (목업 전용 값, 실제 서버 계정 아님)
 - 가입 대상이 아닌 학번 예시: 입학 연도(앞 네 자리)가 2015~올해가 아닌 학번 (예: `12345678`)
@@ -54,6 +54,8 @@ EXPO_PUBLIC_USE_MOCK=true
 - 글쓰기: 사진은 Cloudinary에 올리지 않고 폰 안 사진을 그대로 사용. 올린 글은 앱이 켜져 있는 동안 목록·상세에 보임
   - AI 추천: 제목 입력 후 3초 뒤 카테고리·태그 추천. 제목에 `렌즈`·`의약품`이 들어가면 금지 품목 안내
   - 등록 완료 매칭: 제목에 `계산기`가 들어가면 매칭 글이 보임
+- 채팅(`src/api/chat.ts` → `src/api/mock/chat.ts`): 예시 채팅방 8개. 상태별 확인 방법은 `src/api/mock/chat.ts` 위쪽 주석 참고
+  - 약속 확정·거래 완료(수정이A), 교환 제안(수정이B), 약속 제안 받음·공강 미등록(수정이C), 대여 중(수정이D), 온라인(수정이E), 나눔 선택(수정이F), 대화 불가(졸업수정·탈퇴수정)
 
 ## 안 열릴 때
 
@@ -82,15 +84,19 @@ src/
     posts/[id].tsx  글 상세
     posts/write.tsx 글쓰기 · 글 수정(?editId=). 탭 바 [글쓰기]를 누르면 위에 뜸
     posts/write-done.tsx 등록 완료
+    chats/[id].tsx  채팅방 (채팅 목록, 글 상세 [채팅하기]·[나눔 신청하기]에서 들어옴)
     terms/[id].tsx  약관 본문 (로그인 여부와 상관없이 열림)
   api/client.ts     백엔드 API 클라이언트 (401이면 토큰 갱신 후 다시 요청)
   api/auth.ts       가입·인증 API (목업 모드면 api/mock/auth.ts)
   api/posts.ts      글 목록·검색·상세·등록·수정 API (목업 모드면 api/mock/posts.ts)
+  api/chat.ts       채팅·약속·거래 API (목업 모드면 api/mock/chat.ts)
+  api/chatSocket.ts 채팅 실시간 연결 (WebSocket, 목업 모드면 앱 안 이벤트)
   api/upload.ts     사진 업로드 (Cloudinary, unsigned preset)
   auth/             로그인 상태(AuthProvider·useAuth), 토큰 저장(expo-secure-store)
   features/auth/    가입·로그인 화면 전용 컴포넌트, 입력 검사, 약관 데이터
   features/posts/   글 카드(검색 카드·최신 글 카드·나눔·대여 줄·스켈레톤), 가격·시간 표시 규칙, 목록 불러오기
   features/write/   글쓰기·글 수정(WR-01·03)·등록 완료(WR-02) 화면, 입력 검사, 바텀시트(카테고리·대여 기간·거래 장소·날짜)
+  features/chat/    채팅 목록(CH-01)·채팅방(CH-02) 화면, 메시지·약속·교환 제안 카드, 약속 잡기 바텀시트(CH-03)
   features/search/  검색 결과 화면, 필터·정렬·캠퍼스 바텀시트, 검색 조건 저장, 최근 검색어(기기 저장)
   assets/icons/     아이콘 SVG (design/icons 복사본)
   components/       공용 컴포넌트 (TabBar: Figma 하단 탭 바)

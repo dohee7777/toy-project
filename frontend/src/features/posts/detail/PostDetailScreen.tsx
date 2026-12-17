@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { chatApi } from "@/api/chat";
 import { ApiError } from "@/api/client";
 import { postsApi, type PostDetail, type PostStatus } from "@/api/posts";
 import BackIcon from "@/assets/icons/back.svg";
@@ -47,7 +48,8 @@ import { StatusSheet } from "./StatusSheet";
 
 // PO-01 글 상세 (Figma 1:1475 외 변형 7개, 더보기 1:2154, 하단 버튼 개발 메모 1:2471)
 // 한 화면에서 데이터로 나눔: 판매·교환 / 대여 / 나눔 / 대여 중인 판매 글 / 온라인 / 구해요 / 내 글 / 끝난 글
-// 아직 없는 화면(채팅·교환 제안·상대 프로필)은 누르면 "준비 중" 안내
+// [채팅하기]·[나눔 신청하기]는 채팅방을 만들거나 열고(POST /chat-rooms) 채팅방으로 이동
+// 아직 없는 화면(교환 제안·상대 프로필)은 누르면 "준비 중" 안내
 const BUMP_LIMIT = 5;
 // 사진 위에 떠 있는 막대라 iOS 기본 내비게이션 막대 높이(44)로 낮춤 (공통 AppBar는 56)
 const HEADER_HEIGHT = 44;
@@ -152,6 +154,24 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
 
   const notify = useCallback((text: string) => toast.show(text, { bottomOffset: TOAST_OFFSET }), [toast]);
   const soon = (what: string) => notify(`${what}은 준비 중이에요`);
+
+  // ---- 채팅: 이 글의 채팅방을 만들거나 열고 이동 ----
+  const [opening, setOpening] = useState(false);
+  const openChat = async () => {
+    if (opening) return;
+    setOpening(true);
+    try {
+      const { chatRoomId } = await chatApi.openRoom(post.id);
+      router.push({ pathname: "/chats/[id]", params: { id: String(chatRoomId) } });
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : null;
+      if (code === "REVERIFY_REQUIRED") notify("재인증을 마치면 채팅할 수 있어요");
+      else if (code === "CHAT_DISABLED") notify("대화할 수 없는 상대예요");
+      else notify("채팅방을 열지 못했어요. 잠시 후 다시 시도해 주세요");
+    } finally {
+      setOpening(false);
+    }
+  };
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const solid = e.nativeEvent.contentOffset.y > width - PHOTO_FADE - HEADER_HEIGHT - insets.top;
@@ -421,13 +441,13 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
         ) : isFinished(post.status) ? (
           <Button label={finishedLabel(post.status)} disabled style={[styles.button, styles.grow]} />
         ) : post.isGiveaway ? (
-          <Button label="나눔 신청하기" onPress={() => soon("나눔 신청")} style={styles.button} />
+          <Button label="나눔 신청하기" disabled={opening} onPress={openChat} style={styles.button} />
         ) : (
           <>
             {isOffer && post.methods.includes("EXCHANGE") ? (
               <Button variant="secondary" label="교환 제안" onPress={() => soon("교환 제안")} style={styles.button} />
             ) : null}
-            <Button label="채팅하기" onPress={() => soon("채팅")} style={styles.button} />
+            <Button label="채팅하기" disabled={opening} onPress={openChat} style={styles.button} />
           </>
         )}
       </View>
