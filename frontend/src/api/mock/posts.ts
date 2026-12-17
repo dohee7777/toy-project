@@ -26,6 +26,8 @@ import type {
   UpdatePostRequest,
 } from "../posts";
 
+import { mockUnreadNotificationCount } from "./notifications";
+
 const categories: Category[] = [
   { code: "BOOK", name: "교재·도서" },
   { code: "CLOTHES", name: "과잠·의류" },
@@ -188,7 +190,7 @@ export const mockPostsApi: PostsApi = {
 
   async getUnreadNotificationCount() {
     await wait(150);
-    return { count: 2 };
+    return { count: mockUnreadNotificationCount() };
   },
 
   async getPost(id) {
