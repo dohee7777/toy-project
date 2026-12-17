@@ -26,14 +26,43 @@
 
 | 항목 | 비고 |
 |---|---|
-| 서버 기술 | 미정 |
 | 사용할 AI 모델 | 미정 (외부 API / 공개 모델) |
 | 벡터 저장 위치·유사도 계산 위치 | 미정 (백엔드와 합의) |
 | 매칭 기준 점수 | 미정 (예시 글로 테스트 후 결정) |
 | 실제 응답 시간 | 미정 (모델 정한 뒤 측정) |
 
+## 폴더 구조
+
+```
+app/main.py           # 서버 시작점, 오류 응답 형식
+app/common.py         # 설정값(MOCK_MODE 등), CONTRACT 정해진 값, 응답 형식
+app/timetable.py      # 시간표 인식 (POST /ai/timetable/parse)
+app/embed.py          # 유사 글 매칭용 벡터 (POST /ai/embed)
+app/post_analyze.py   # 태그·카테고리 추천 + 금지 품목 감지 (POST /ai/post-analyze)
+```
+
+기능마다 파일이 나뉘어 있어서, AI 담당 두 명이 각자 맡은 파일만 고치면 됩니다.
+
 ## 실행 방법
 
-(작성 예정)
+Python 3.10 이상 필요.
+
+```bash
+cd ai
+pip install -r requirements.txt
+cp .env.example .env      # Windows는 copy .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+
+- 서버가 켜지면 `http://localhost:8000/docs`에서 세 API를 직접 테스트할 수 있습니다.
+- `http://localhost:8000/health`로 서버가 켜져 있는지 확인합니다.
+
+## 현재 상태
+
+- 기술: Python + FastAPI
+- `.env`의 `MOCK_MODE=true`이면 AI를 부르지 않고 CONTRACT 형식의 예시 응답을 돌려줍니다. 백엔드는 이 상태로 먼저 연결 테스트를 할 수 있습니다.
+  - `post-analyze`는 제목·설명에 "렌즈"가 있으면 금지 품목 응답을 돌려줍니다 (경고 화면 테스트용).
+  - `embed`는 길이 8짜리 예시 벡터를 돌려줍니다. 실제 벡터 길이는 모델을 정한 뒤 바뀝니다.
+- 실제 AI 연결은 각 파일의 `TODO` 부분에 작성합니다.
 
 > API 키는 `.env`에만 넣고 커밋하지 마세요. 필요한 변수 이름은 `.env.example`에 적습니다.
