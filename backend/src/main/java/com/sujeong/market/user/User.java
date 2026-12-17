@@ -32,6 +32,21 @@ public class User {
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    // ---- 프로필 ----
+    @Column(length = 500)
+    private String profileImageUrl;
+
+    @Column(length = 100)
+    private String bio;
+
+    @Column(nullable = false)
+    private int completedCount = 0;   // 거래 완료 수
+
+    @Column(nullable = false)
+    private int cancelCount = 0;      // 약속 취소 수
+
+    private LocalDateTime lastSeenAt; // 마지막 접속 (없으면 가입 시각으로 보여줌)
+
     protected User() {
     }
 
@@ -52,7 +67,21 @@ public class User {
     public String getCampus() { return campus; }
     public String getVerifyStatus() { return verifyStatus; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public String getProfileImageUrl() { return profileImageUrl; }
+    public String getBio() { return bio; }
+    public int getCompletedCount() { return completedCount; }
+    public int getCancelCount() { return cancelCount; }
+    public LocalDateTime getLastSeenAt() { return lastSeenAt; }
+
     public void changePasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
     }
+
+    // ---- 프로필 수정 (PATCH /users/me) ----
+    public void changeNickname(String nickname) { this.nickname = nickname; }
+    public void changeDepartments(String departments) { this.departments = departments; }
+    public void changeCampus(String campus) { this.campus = campus; }
+    public void changeProfileImageUrl(String profileImageUrl) { this.profileImageUrl = profileImageUrl; }
+    public void changeBio(String bio) { this.bio = bio; }
+    public void touchLastSeen() { this.lastSeenAt = LocalDateTime.now(); }
 }
