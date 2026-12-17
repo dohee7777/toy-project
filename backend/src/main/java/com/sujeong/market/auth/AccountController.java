@@ -1,0 +1,95 @@
+package com.sujeong.market.auth;
+
+import com.sujeong.market.common.ApiException;
+import com.sujeong.market.common.ApiResponse;
+import com.sujeong.market.post.Post;
+import com.sujeong.market.post.PostRepository;
+import com.sujeong.market.user.User;
+import com.sujeong.market.user.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+// 졸업·탈퇴 (AU-01, MY-05). 둘 다 진행 중인 내 글을 자동으로 마감(CLOSED)함.
+@RestController
+@RequestMapping("/api/users/me")
+public class AccountController {
+
+    // 이미 끝난 글은 그대로 둠
+    private static final List<String> KEEP_STATUSES = List.of("SOLD", "DONE", "CLOSED");
+
+    private final UserRepository userRepository;
+    private final PostRepository postRepository;
+
+    public AccountController(UserRepository userRepository, PostRepository postRepository) {
+        this.userRepository = userRepository;
+        this.postRepository = postRepository;
+    }
+
+    // ================= 졸업했어요 =================
+    @PostMapping("/graduate")
+    @Transactional
+    public ApiResponse<Map<String, Object>> graduate(HttpServletRequest request) {
+        User user = currentUser(request);
+
+        if ("SUSPENDED".equals(user.getVerifyStatus())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_SUSPENDED", "이용이 정지된 계정이에요.");
+        }
+        user.changeVerifyStatus("GRADUATED");
+        closeActivePosts(user.getId());
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("verifyStatus", user.getVerifyStatus());
+        return ApiResponse.ok(data);
+    }
+
+    // ================= 탈퇴 =================
+    @DeleteMapping
+    @Transactional
+    public ApiResponse<Map<String, Object>> withdraw(
+            @RequestParam(defaultValue = "false") boolean confirm,
+            HttpServletRequest request) {
+        User user = currentUser(request);
+
+        if (!confirm && hasActiveTransactions(user)) {
+            throw new ApiException(HttpStatus.CONFLICT, "HAS_ACTIVE_TRANSACTIONS",
+                    "진행 중인 거래가 있어요. 그래도 탈퇴할까요?");
+        }
+        user.changeVerifyStatus("WITHDRAWN");
+        closeActivePosts(user.getId());
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("withdrawn", true);
+        return ApiResponse.ok(data);
+    }
+
+    // ================= 도우미 =================
+    private User currentUser(HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute(AuthInterceptor.USER_ID);
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다시 로그인해 주세요."));
+    }
+
+    // 진행 중인 내 글을 모두 마감
+    private void closeActivePosts(Long userId) {
+        for (Post p : postRepository.findAll()) {
+            if (userId.equals(p.getAuthorId()) && !KEEP_STATUSES.contains(p.getStatus())) {
+                p.setStatus("CLOSED");
+            }
+        }
+    }
+
+    // TODO: 거래 기능을 만들 때 진행 중인 거래(IN_PROGRESS·RENTING)가 있는지 확인
+    private boolean hasActiveTransactions(User user) {
+        return false;
+    }
+}

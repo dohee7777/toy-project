@@ -107,7 +107,9 @@ public class AuthController {
         String studentId = body.get("studentId");
         String password = body.get("password");
         User user = studentId == null ? null : userRepository.findByStudentId(studentId).orElse(null);
-        if (user == null || password == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
+        // 탈퇴한 계정은 없는 계정처럼 처리
+        if (user == null || "WITHDRAWN".equals(user.getVerifyStatus())
+                || password == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "LOGIN_FAILED", "학번 또는 비밀번호가 맞지 않아요.");
         }
         if ("SUSPENDED".equals(user.getVerifyStatus())) {
@@ -130,6 +132,9 @@ public class AuthController {
         }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다시 로그인해 주세요."));
+        if ("WITHDRAWN".equals(user.getVerifyStatus())) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다시 로그인해 주세요.");
+        }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("accessToken", jwtProvider.createAccessToken(user.getId()));
         data.put("refreshToken", jwtProvider.createRefreshToken(user.getId()));
