@@ -15,7 +15,7 @@ import { isToday, NOTIFICATION_KIND, relativeTimeLabel } from "./format";
 // - "오늘/이전" 묶음은 받은 시각으로 앱이 나눔. 안 읽은 알림은 연보라 배경
 // - 누르면 읽음 처리 후 해당 화면으로 이동 (수락·거절 같은 동작은 하지 않음)
 //   글 → 글 상세, 채팅방(약속·교환 제안) → 채팅방, 새 학기 시간표 → 공강 시간 등록(TT-01)
-//   거래(반납일 등) → 거래 내역(MY-03), 재인증 → AU-01 은 화면이 생기면 연결 (지금은 "준비 중" 안내)
+//   거래(반납일 등) → 거래 내역(MY-03, 반납일은 대여 탭), 재인증 → AU-01 은 화면이 생기면 연결 (지금은 "준비 중" 안내)
 // - 1차는 앱 안 알림 목록만 (푸시는 후순위)
 type Load =
   | { status: "loading" }
@@ -106,7 +106,10 @@ export function NotificationsScreen() {
         router.push("/timetable");
         break;
       case "TRANSACTION":
-        toast.show("거래 내역 화면은 준비 중이에요");
+        // 반납일 알림은 대여 탭으로
+        router.push(
+          n.type === "RETURN_DUE" ? { pathname: "/my/transactions", params: { tab: "RENT" } } : "/my/transactions",
+        );
         break;
       case "REVERIFY":
         toast.show("재인증 화면은 준비 중이에요");

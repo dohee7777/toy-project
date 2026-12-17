@@ -20,6 +20,8 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
   // 연결 실패 화면의 [다시 시도]
   retry: () => void;
+  // 프로필 수정 뒤 내 정보(GET /users/me)를 다시 받아 옴. 실패하면 이전 값 유지
+  reloadUser: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -114,9 +116,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAttempt((n) => n + 1);
   }, []);
 
+  const reloadUser = useCallback(async () => {
+    try {
+      setUser(await authApi.getMe());
+    } catch {
+      // 다음 앱 시작 때 다시 받아 옴
+    }
+  }, []);
+
   const value = useMemo(
-    () => ({ status, user, signIn, signOut, retry }),
-    [status, user, signIn, signOut, retry],
+    () => ({ status, user, signIn, signOut, retry, reloadUser }),
+    [status, user, signIn, signOut, retry, reloadUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

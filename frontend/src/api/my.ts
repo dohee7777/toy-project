@@ -1,0 +1,138 @@
+// 마이 API (노션 API 명세서 2장 MY-05·MY-07, 4장 MY-01·PF-01, 8장 알림·마이)
+// EXPO_PUBLIC_USE_MOCK=true 이면 서버 대신 src/api/mock/my.ts 사용
+// - 내 정보·프로필 수정·내 글 관리·찜 목록·상대 프로필·상대 글 목록: BE be/likes-profile 브랜치에 구현됨 (머지 전)
+// - 거래 내역·반납 확인·알림 설정·탈퇴·문의하기: 서버에 아직 없음 → 명세 기준으로 작성
+//   (받은 후기 수 reviewCount 는 명세에 없어서 오면 쓰고, 없으면 0)
+
+import type { Campus, VerifyStatus } from "./auth";
+import { USE_MOCK } from "./auth";
+import { api } from "./client";
+import { mockMyApi } from "./mock/my";
+import type { Direction, Page, PostCard, PostSort, PostStatus } from "./posts";
+
+// GET /users/me (MY-01). departments 는 학과 code 배열(첫 번째가 학과 배지)
+export type MyInfo = {
+  id: number;
+  studentId: string;
+  profileImageUrl: string | null;
+  nickname: string;
+  departments: string[];
+  campus: Campus;
+  bio: string | null;
+  completedCount: number;
+  cancelCount: number;
+  reviewCount?: number;
+  freeTimeRegistered: boolean;
+  verifyStatus: VerifyStatus;
+  isReverifyPeriod: boolean;
+  counts: { myPosts: number; sold: number; rentManage: number; purchases: number; likes: number };
+  suspension: { reason: string | null; until: string | null } | null;
+};
+
+// PATCH /users/me. 바뀐 필드만. profileImageUrl·bio 는 "" 를 보내면 지워짐
+export type UpdateMeRequest = {
+  profileImageUrl?: string;
+  nickname?: string;
+  departments?: string[];
+  campus?: Campus;
+  bio?: string;
+};
+
+// GET /users/{id} (PF-01, 내 프로필 피드)
+export type UserProfile = {
+  id: number;
+  profileImageUrl: string | null;
+  nickname: string;
+  departments: string[];
+  campus: Campus;
+  lastSeenAt: string | null;
+  completedCount: number;
+  cancelCount: number;
+  reviewCount?: number;
+  bio: string | null;
+};
+
+// 내 글 관리 카드: 글 카드 + 끌올 정보
+export type MyPostCard = PostCard & { bump?: { remainingToday: number; nextAvailableAt: string | null } | null };
+export type MyPostsPage = Page<MyPostCard> & { total: number; remainingBumpToday: number };
+
+export type MyPostsQuery = {
+  direction?: Direction;
+  status?: PostStatus[];
+  sort?: PostSort;
+  q?: string;
+  cursor?: string | null;
+  size?: number;
+};
+
+export type UserPostsQuery = Omit<MyPostsQuery, "status"> & { status?: PostStatus };
+
+// 거래 내역 (MY-03)
+export type TransactionType = "BUY" | "SELL" | "RENT" | "EXCHANGE" | "GIVE";
+export type TransactionStatus = "IN_PROGRESS" | "COMPLETED" | "RENTING" | "RETURNED" | "CANCELED";
+export type TransactionFilter = "IN_PROGRESS" | "COMPLETED";
+
+export type Transaction = {
+  id: number;
+  post: { id?: number; title: string; thumbnailUrl: string | null; price: number | null };
+  partner: { id?: number; nickname: string } | null;
+  type: TransactionType;
+  status: TransactionStatus;
+  // 명세에 없음(BE 확인 필요): 카드 위 날짜, 반납 확인 버튼(빌려준 사람만) 표시용
+  createdAt?: string | null;
+  myRole?: "SELLER" | "BUYER";
+  completedAt: string | null;
+  dueDate: string | null;
+  returnedAt: string | null;
+  dDay: number | null;
+};
+
+export type TransactionsQuery = {
+  type?: "BUY" | "SELL" | "RENT" | "EXCHANGE";
+  status?: TransactionFilter;
+  q?: string;
+  cursor?: string | null;
+  size?: number;
+};
+
+// 알림 설정 (MY-05). trade = 약속·반납일·처분 기한·거래 상태
+export type NotificationSettings = { chat: boolean; match: boolean; keyword: boolean; trade: boolean };
+
+// 문의하기 (MY-07)
+export type InquiryType = "ACCOUNT_AUTH" | "SUSPENSION_REPORT" | "TRADE" | "APP_ERROR" | "ETC";
+export type InquiryRequest = { type: InquiryType; content: string; imageUrls?: string[] };
+
+export type MyApi = {
+  getMe(): Promise<MyInfo>;
+  updateMe(body: UpdateMeRequest): Promise<MyInfo>;
+  getUser(id: number): Promise<UserProfile>;
+  getUserPosts(id: number, query: UserPostsQuery): Promise<Page<PostCard>>;
+  getMyPosts(query: MyPostsQuery): Promise<MyPostsPage>;
+  getLikes(cursor?: string | null): Promise<Page<PostCard>>;
+  getTransactions(query: TransactionsQuery): Promise<Page<Transaction>>;
+  confirmReturn(transactionId: number): Promise<void>;
+  getNotificationSettings(): Promise<NotificationSettings>;
+  updateNotificationSettings(body: Partial<NotificationSettings>): Promise<NotificationSettings>;
+  // 진행 중 거래가 있으면 409 HAS_ACTIVE_TRANSACTIONS. confirm=true 로 다시 보내면 탈퇴
+  withdraw(confirm: boolean): Promise<void>;
+  sendInquiry(body: InquiryRequest): Promise<{ inquiryId: number }>;
+};
+
+const realMyApi: MyApi = {
+  getMe: () => api.get("/users/me"),
+  updateMe: (body) => api.patch("/users/me", body),
+  getUser: (id) => api.get(`/users/${id}`),
+  getUserPosts: (id, query) => api.get(`/users/${id}/posts`, query),
+  // status 는 쉼표로 여러 개 (예: status=ON_SALE,AVAILABLE)
+  getMyPosts: ({ status, ...rest }) =>
+    api.get("/users/me/posts", { ...rest, status: status?.length ? status.join(",") : undefined }),
+  getLikes: (cursor) => api.get("/users/me/likes", { cursor }),
+  getTransactions: (query) => api.get("/users/me/transactions", query),
+  confirmReturn: (id) => api.post(`/transactions/${id}/return`),
+  getNotificationSettings: () => api.get("/users/me/notification-settings"),
+  updateNotificationSettings: (body) => api.patch("/users/me/notification-settings", body),
+  withdraw: (confirm) => api.delete("/users/me", { query: { confirm } }),
+  sendInquiry: (body) => api.post("/inquiries", body),
+};
+
+export const myApi: MyApi = USE_MOCK ? mockMyApi : realMyApi;

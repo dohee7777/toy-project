@@ -186,3 +186,26 @@ export const mockAuthApi: AuthApi = {
     account.password = newPassword;
   },
 };
+
+// ---- 마이 (mock/my.ts 에서 사용) ----
+
+export const mockCurrentStudentId = () => currentStudentId;
+export const mockAccount = (studentId: string) => accounts.get(studentId) ?? null;
+export const mockDepartmentName = deptName;
+
+export function mockUpdateAccount(studentId: string, patch: Partial<Pick<Account, "nickname" | "departments" | "campus">>) {
+  const account = accounts.get(studentId);
+  if (!account) return;
+  if (patch.nickname && patch.nickname !== account.nickname) {
+    takenNicknames.delete(account.nickname);
+    takenNicknames.add(patch.nickname);
+  }
+  Object.assign(account, patch);
+}
+
+export const mockIsNicknameTaken = (nickname: string) => takenNicknames.has(nickname);
+
+export function mockDeleteAccount(studentId: string) {
+  accounts.delete(studentId);
+  currentStudentId = null;
+}

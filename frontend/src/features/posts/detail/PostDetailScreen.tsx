@@ -26,6 +26,7 @@ import MoreIcon from "@/assets/icons/more.svg";
 import RightIcon from "@/assets/icons/right.svg";
 import { AppBar, Avatar, Badge, Button, Chip, Dialog, EmptyState, Spinner, useToast } from "@/components/ui";
 import { ExchangeSheet } from "@/features/exchange/ExchangeSheet";
+import { addRecentView } from "@/features/my/recentViews";
 import { radius, space, typography } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
 
@@ -81,6 +82,8 @@ export function PostDetailScreen({ id }: { id: number }) {
         setLoad({ status: "ready", post });
         // 목록 카드도 최신 값으로 맞춤
         patchPost(id, { isLiked: post.isLiked, likeCount: post.likeCount, status: post.status });
+        // 마이 > 최근 본 글
+        addRecentView(post);
       })
       .catch((e) => {
         if (alive) setLoad({ status: "error", notFound: e instanceof ApiError && e.code === "NOT_FOUND" });
