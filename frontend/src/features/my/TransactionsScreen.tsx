@@ -56,9 +56,12 @@ export function TransactionsScreen({ initialTab = "BUY" }: { initialTab?: Transa
   );
 
   const limited = user?.verifyStatus === "UNVERIFIED";
+  // 졸업 계정(AU-03)은 거래 내역 열람만 가능: 글 상세로 가지 않고 버튼은 안내만
+  const graduated = user?.verifyStatus === "GRADUATED";
 
   const onAction = (t: Transaction, action: TransactionAction) => {
-    if (action === "return") setReturning(t);
+    if (graduated) toast.show("졸업 계정은 거래 내역만 볼 수 있어요");
+    else if (action === "return") setReturning(t);
     else toast.show("후기 쓰기는 준비 중이에요");
   };
 
@@ -98,7 +101,7 @@ export function TransactionsScreen({ initialTab = "BUY" }: { initialTab?: Transa
           <Text style={[typography.body312Medium, styles.flex, { color: c.text.danger }]}>
             재인증 전이라 거래 내역만 볼 수 있어요
           </Text>
-          <Pressable role="button" hitSlop={8} onPress={() => toast.show("재인증 화면은 준비 중이에요")}>
+          <Pressable role="button" hitSlop={8} onPress={() => router.push("/reverify")}>
             <Text style={[typography.body312Bold, { color: c.text.danger }]}>재인증</Text>
           </Pressable>
         </View>
@@ -152,7 +155,7 @@ export function TransactionsScreen({ initialTab = "BUY" }: { initialTab?: Transa
             item={item}
             busy={busyId === item.id}
             onOpen={
-              item.post.id != null
+              item.post.id != null && !graduated
                 ? () => router.push({ pathname: "/posts/[id]", params: { id: String(item.post.id) } })
                 : undefined
             }

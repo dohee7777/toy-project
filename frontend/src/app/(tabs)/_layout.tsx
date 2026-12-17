@@ -1,11 +1,18 @@
 import { router } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 
+import { useAuth } from "@/auth/AuthProvider";
 import { TabBar } from "@/components/TabBar";
+import { useToast } from "@/components/ui";
 
 // 탭 순서는 Figma "Tab bar" 컴포넌트 기준: 홈 · 검색 · 글쓰기 · 채팅 · 마이
 // [글쓰기]는 탭으로 바뀌지 않고 글쓰기 화면(/posts/write)을 위에 띄움 (닫으면 보던 탭으로 돌아감)
+// 미인증(재인증 기간이 지난) 계정은 글쓰기 대신 안내 토스트
 export default function TabLayout() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const limited = user?.verifyStatus === "UNVERIFIED";
+
   return (
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" options={{ title: "홈" }} />
@@ -16,7 +23,8 @@ export default function TabLayout() {
         listeners={{
           tabPress: (e) => {
             e.preventDefault();
-            router.push("/posts/write");
+            if (limited) toast.show("재인증을 마치면 글을 쓸 수 있어요", { bottomOffset: 112 });
+            else router.push("/posts/write");
           },
         }}
       />

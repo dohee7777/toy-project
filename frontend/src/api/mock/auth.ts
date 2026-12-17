@@ -4,17 +4,58 @@
 // - 가입된 학번 예시: 20250001 / 비밀번호 test1234 (목업 전용 값, 실제 서버 계정 아님)
 // - 가입 대상 아님: 앞 네 자리(입학 연도)가 2015~올해가 아니면 NOT_ELIGIBLE
 // - 이미 쓰는 닉네임 예시: 수정이
+// - 계정 상태 확인용 학번 (비밀번호 모두 test1234, mock/account.ts 참고)
+//   20220001 재인증 기간 / 20220002 이용 제한(미인증) / 20220003 이용 정지 / 20200001 재인증 기간 + 학교 메일 정지(코드 발송 실패)
 
-import type { AuthApi, Campus, Department, Me } from "../auth";
+import type { AuthApi, Campus, Department, Me, VerifyStatus } from "../auth";
 import { ApiError } from "../client";
 
 const MOCK_CODE = "123456";
 const CODE_TTL_MS = 5 * 60 * 1000;
 
-type Account = { password: string; nickname: string; departments: string[]; campus: Campus };
+type Account = {
+  password: string;
+  nickname: string;
+  departments: string[];
+  campus: Campus;
+  verifyStatus?: VerifyStatus;
+  isReverifyPeriod?: boolean;
+  suspension?: { reason: string; until: string } | null;
+  // 학교 메일이 정지돼 재인증 코드를 보낼 수 없는 계정 (졸업생)
+  mailBlocked?: boolean;
+};
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const accounts = new Map<string, Account>([
   ["20250001", { password: "test1234", nickname: "수정123", departments: ["CSE"], campus: "SUJEONG" }],
+  [
+    "20220001",
+    { password: "test1234", nickname: "재인증수정", departments: ["BIZ"], campus: "SUJEONG", verifyStatus: "REVERIFY_REQUIRED", isReverifyPeriod: true },
+  ],
+  ["20220002", { password: "test1234", nickname: "제한수정", departments: ["PSY"], campus: "UNJEONG", verifyStatus: "UNVERIFIED" }],
+  [
+    "20220003",
+    {
+      password: "test1234",
+      nickname: "정지수정",
+      departments: ["ECO"],
+      campus: "SUJEONG",
+      verifyStatus: "SUSPENDED",
+      suspension: { reason: "거래 금지 품목 판매", until: new Date(Date.now() + 7 * DAY_MS).toISOString() },
+    },
+  ],
+  [
+    "20200001",
+    {
+      password: "test1234",
+      nickname: "졸업예정수정",
+      departments: ["KOR"],
+      campus: "SUJEONG",
+      verifyStatus: "REVERIFY_REQUIRED",
+      isReverifyPeriod: true,
+      mailBlocked: true,
+    },
+  ],
 ]);
 const takenNicknames = new Set(["수정이"]);
 const codeSentAt = new Map<string, number>();
@@ -75,7 +116,9 @@ function toMe(studentId: string): Me {
     nickname: account.nickname,
     departments: account.departments.map(deptName),
     campus: account.campus,
-    verifyStatus: "NORMAL",
+    verifyStatus: account.verifyStatus ?? "NORMAL",
+    isReverifyPeriod: account.isReverifyPeriod ?? false,
+    suspension: account.suspension ?? null,
   };
 }
 
@@ -193,7 +236,10 @@ export const mockCurrentStudentId = () => currentStudentId;
 export const mockAccount = (studentId: string) => accounts.get(studentId) ?? null;
 export const mockDepartmentName = deptName;
 
-export function mockUpdateAccount(studentId: string, patch: Partial<Pick<Account, "nickname" | "departments" | "campus">>) {
+export function mockUpdateAccount(
+  studentId: string,
+  patch: Partial<Pick<Account, "nickname" | "departments" | "campus" | "verifyStatus" | "isReverifyPeriod">>,
+) {
   const account = accounts.get(studentId);
   if (!account) return;
   if (patch.nickname && patch.nickname !== account.nickname) {

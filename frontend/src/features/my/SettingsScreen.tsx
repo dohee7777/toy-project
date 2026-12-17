@@ -118,7 +118,7 @@ export function SettingsScreen() {
         <ListRow
           label="학교 메일 재인증"
           value={reverify ? "재인증 기간" : undefined}
-          onPress={() => toast.show("재인증 화면은 준비 중이에요")}
+          onPress={() => router.push("/reverify")}
         />
         <ListRow label="공강 시간 관리" onPress={() => router.push("/timetable")} />
 
