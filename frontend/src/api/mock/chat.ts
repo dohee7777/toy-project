@@ -25,6 +25,7 @@ import type { ChatEvent } from "../chatSocket";
 import { ApiError } from "../client";
 import type { PostStatus } from "../posts";
 import { mockPostsApi } from "./posts";
+import { mockHasFreeTime } from "./timetable";
 
 const MY_ID = 1;
 const DAY = 24 * 60 * 60 * 1000;
@@ -472,10 +473,10 @@ export const mockChatApi: ChatApi = {
     const r = find(id);
     const { items } = await mockPostsApi.getPlaces("SUJEONG");
     const result: AppointmentSuggestions = {
-      // 수정이C 방은 내 공강이 없는 상태 (공강 미등록 안내 확인용)
-      myFreeTimeRegistered: r.room.id !== 3,
+      // 수정이C 방은 내 공강이 없는 상태 (공강 미등록 안내 확인용). 공강 시간표(TT-01)를 저장하면 등록된 상태로 바뀜
+      myFreeTimeRegistered: r.room.id !== 3 || mockHasFreeTime(),
       freeSlots:
-        r.room.id === 3
+        r.room.id === 3 && !mockHasFreeTime()
           ? []
           : [
               { day: "WED", start: "12:00", end: "13:00" },
