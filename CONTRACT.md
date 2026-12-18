@@ -49,7 +49,7 @@
 ### `POST /ai/timetable/parse` — 시간표 인식
 ```
 요청: { imageUrl: string }
-응답: { classes: [ { day: "MON", start: "09:00", end: "10:15", title: string, room: string | null } ] }
+응답: { classes: [ { day: "MON", start: "09:00", end: "10:15", name: string, room: string | null } ] }
 ```
 - 시간표가 아닌 이미지면 `NOT_TIMETABLE` 오류
 - 겹치는 공강 계산·장소 추천은 백엔드. 인식 결과는 TT-01에서 사용자가 확인·수정 후 저장.
