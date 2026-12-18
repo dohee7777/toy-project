@@ -59,8 +59,7 @@ def build_embedding_text(
 
     # 상품명 및 교내 용어 정규화
     original_title = normalize_text(title)
-    title = normalize_text(title)
-
+    title =original_title
     # 제목 끝의 거래 관련 표현 제거
     title = re.sub(
         r"\s*(판매합니다|판매|팝니다|팔아요|삽니다|구합니다|구해요|구함)$",

@@ -78,8 +78,8 @@ class TestEmbedding(unittest.TestCase):
 
         self.assertGreater(score_ab, score_ac)
         
+        
 class TestEmbeddingText(unittest.TestCase):
-
     def test_remove_trade_expression(self):
         self.assertEqual(
             build_embedding_text(
