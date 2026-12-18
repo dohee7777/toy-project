@@ -26,10 +26,11 @@
 
 | 항목                            | 비고                                            |
 | ------------------------------- | ----------------------------------------------- |
+| 시간표 인식 모델                | Gemini API                                      |
 | 유사 글 매칭 모델               | intfloat/multilingual-e5-small                  |
+| 게시글 분석 모델                | 미정                                            |
 | 임베딩 벡터 차원                | 384                                             |
 | 임베딩 실행 환경                | 로컬 CPU                                        |
-| 시간표 인식 및 게시글 분석 모델 | 담당자별 결정 예정                              |
 | 벡터 저장 위치·유사도 계산 위치 | 미정 (백엔드와 합의)                            |
 | 매칭 기준 점수                  | 미정 (추가 테스트 후 결정)                      |
 | 임베딩 응답 시간                | 로컬 CPU 기준 최초 약 12.4초, 이후 평균 약 24ms |
@@ -63,14 +64,14 @@ uvicorn app.main:app --reload --port 8000
 ## 현재 상태
 
 - 기술: Python + FastAPI
+- 시간표 인식: Gemini API로 구현 (`app/timetable.py`). `.env`에 `MOCK_MODE=false`, `GEMINI_API_KEY`를 넣으면 실제로 이미지를 읽음
+  - 시간표가 아니거나 읽은 수업이 없으면 `NOT_TIMETABLE`, 일요일 수업과 시각 형식이 틀린 수업은 결과에서 뺌
 - `.env`의 `MOCK_MODE=true`이면 AI를 부르지 않고 CONTRACT 형식의 예시 응답을 돌려줍니다. 백엔드는 이 상태로 먼저 연결 테스트를 할 수 있습니다.
   - `post-analyze`는 제목·설명에 "렌즈"가 있으면 금지 품목 응답을 돌려줍니다 (경고 화면 테스트용).
 - `embed`는 Mock 모드에서 8차원 예시 벡터를 반환하고,
   실제 AI 모드에서는 384차원 임베딩 벡터를 반환합니다.
 - `embed`는 실제 AI 모델 연동이 완료되었습니다.
-- 나머지 기능의 실제 AI 연결은 각 파일의 TODO 부분에 작성합니다.
-
-> API 키는 `.env`에만 넣고 커밋하지 마세요. 필요한 변수 이름은 `.env.example`에 적습니다.
+- `post-analyze`는 현재 Mock 모드로 구현되어 있습니다.
 
 ## 유사 글 매칭 (POST /ai/embed)
 
@@ -178,3 +179,9 @@ python -m unittest discover -s tests -v
 - 매칭 기준 점수는 추가 실험 후 결정합니다.
 - 임베딩 모델이나 전처리 방식이 변경되면 기존 게시글의
   벡터를 다시 생성해야 할 수 있습니다.
+  > API 키는 `.env`에만 넣고 커밋하지 마세요.
+  > 필요한 변수 이름은 `.env.example`에 적습니다.
+  >
+  > - `MOCK_MODE`: true이면 예시 응답 반환
+  > - `GEMINI_API_KEY`: Google AI Studio에서 발급한 API 키
+  > - `GEMINI_MODEL`: 사용할 Gemini 모델 이름
