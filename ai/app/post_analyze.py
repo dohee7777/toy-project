@@ -90,7 +90,15 @@ def ask_gemini(req: PostAnalyzeRequest) -> PostAnalyzeResult:
         raise AiError(500, "AI_ERROR", "AI API 키가 설정되지 않았습니다.")
 
     try:
-        with genai.Client(api_key=GEMINI_API_KEY) as client:
+        with genai.Client(
+    api_key=GEMINI_API_KEY,
+    http_options=types.HttpOptions(
+        timeout=15000,
+        retry_options=types.HttpRetryOptions(
+            attempts=1
+        ),
+    ),
+) as client:
             response = client.models.generate_content(
                 model=GEMINI_MODEL,
                 contents=req.model_dump_json(),
