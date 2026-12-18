@@ -1,5 +1,6 @@
 fastapi
 uvicorn[standard]
 python-dotenv
+sentence-transformers==6.3.0
 httpx
 google-genai
