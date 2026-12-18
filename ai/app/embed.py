@@ -1,5 +1,6 @@
 # 유사 글 매칭용 글 벡터: POST /ai/embed
 import random
+import re
 from functools import lru_cache
 from threading import Lock
 
@@ -11,6 +12,43 @@ from app.common import MOCK_MODE, AiError, ok
 router = APIRouter()
 MODEL_NAME = "intfloat/multilingual-e5-small"
 _model_lock = Lock()
+# 같은 의미를 가진 표현을 하나로 통일
+ALIASES = {
+    # 대학생활 및 학과
+    "컴공": "컴퓨터공학과",
+    "에아융": "ai융합학부",
+    "서디공": "서비스디자인공학과",
+    "융보공": "융합보안공학과",
+    "공교":"공통교양",
+    "핵교":"핵심교양",
+    # 교재 및 언어 및 자격증
+    "python": "파이썬",
+    "java": "자바",
+    "javascript": "자바스크립트",
+    "toeic": "토익",
+    "컴활": "컴퓨터활용능력",
+    # 전자기기
+    "ipad": "아이패드",
+    "iphone": "아이폰",
+    "airpods": "에어팟",
+    "macbook": "맥북",
+    "갤탭": "갤럭시탭",
+    "아이패드 에어5": "아이패드 에어 5세대",
+    "에어팟 프로2": "에어팟 프로 2세대",
+    "애플펜슬2": "애플펜슬 2세대",
+    # 생활용품
+    "전자렌지": "전자레인지",
+}
+def normalize_text(text: str) -> str:
+    """게시글의 표현과 공백을 통일한다."""
+    text = text.lower()
+    text = re.sub(r"\s+", " ", text).strip()
+
+    for original, normalized in ALIASES.items():
+        pattern = rf"(?<!\w){re.escape(original)}(?!\w)"
+        text = re.sub(pattern, normalized, text)
+
+    return text
 
 
 @lru_cache(maxsize=1)
@@ -38,6 +76,7 @@ def embed_post(req: EmbedRequest):
         return ok({"postId": req.postId, "vector": vector})
 
     try:
+        text = normalize_text(text)
         # 첫 요청이 동시에 들어와도 모델을 한 번만 로드한다.
         with _model_lock:
             model = _load_model()
