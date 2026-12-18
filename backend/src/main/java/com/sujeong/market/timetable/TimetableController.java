@@ -35,12 +35,15 @@ public class TimetableController {
     private static final int DAY_START = 9 * 60;   // 09:00
     private static final int DAY_END = 21 * 60;    // 21:00
 
+    // 실제 측정: 27초~70초 이상. 넉넉하게 90초 기다림
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(90);
+
     private final RestClient aiClient;
 
     public TimetableController(@Value("${ai.base-url:http://localhost:8000}") String aiBaseUrl) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
-        factory.setReadTimeout(Duration.ofSeconds(70));   // 시간표 인식은 1분 가까이 걸릴 수 있음
+        factory.setReadTimeout(READ_TIMEOUT);
         this.aiClient = RestClient.builder()
                 .baseUrl(aiBaseUrl)
                 .requestFactory(factory)
@@ -90,6 +93,7 @@ public class TimetableController {
     // ================= AI 서버 호출 =================
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> callAi(String imageUrl) {
+        long startedAt = System.nanoTime();
         Map<String, Object> body;
         try {
             body = aiClient.post()
@@ -99,6 +103,7 @@ public class TimetableController {
                     .retrieve()
                     .body(Map.class);
         } catch (RestClientResponseException e) {
+            // AI 서버가 오류 응답을 보낸 경우
             String code = null;
             try {
                 Map<String, Object> err = e.getResponseBodyAs(Map.class);
@@ -114,11 +119,11 @@ public class TimetableController {
             }
             throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_ERROR", "시간표를 읽지 못했어요. 직접 입력해 주세요.");
         } catch (ResourceAccessException e) {
-            if (isTimeout(e)) {
-                throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "AI_TIMEOUT", "시간표를 읽는 데 시간이 너무 걸려요. 직접 입력해 주세요.");
-            }
+            // 연결 실패 또는 시간 초과
+            if (isTimeout(e, startedAt)) throw timeoutError();
             throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_ERROR", "AI 서버에 연결할 수 없어요. 직접 입력해 주세요.");
         } catch (RestClientException e) {
+            if (isTimeout(e, startedAt)) throw timeoutError();
             throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_ERROR", "시간표를 읽지 못했어요. 직접 입력해 주세요.");
         }
 
@@ -133,9 +138,18 @@ public class TimetableController {
         return result;
     }
 
-    private static boolean isTimeout(Throwable e) {
+    private static ApiException timeoutError() {
+        return new ApiException(HttpStatus.GATEWAY_TIMEOUT, "AI_TIMEOUT", "시간표를 읽는 데 시간이 너무 걸려요. 직접 입력해 주세요.");
+    }
+
+    // 기다린 시간이 대기 한도에 거의 닿았거나, 예외 안에 시간 초과 흔적이 있으면 시간 초과로 봄
+    private static boolean isTimeout(Throwable e, long startedAt) {
+        long elapsedMs = (System.nanoTime() - startedAt) / 1_000_000;
+        if (elapsedMs >= READ_TIMEOUT.toMillis() - 1000) return true;
         for (Throwable t = e; t != null; t = t.getCause()) {
             if (t instanceof SocketTimeoutException || t instanceof HttpTimeoutException) return true;
+            String msg = t.getMessage();
+            if (msg != null && msg.toLowerCase().contains("timed out")) return true;
         }
         return false;
     }
