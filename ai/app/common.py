@@ -8,7 +8,9 @@ load_dotenv()
 MOCK_MODE = os.getenv("MOCK_MODE", "true").lower() == "true"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
-
+GEMINI_POST_MODEL = os.getenv(
+    "GEMINI_POST_MODEL", "gemini-3.1-flash-lite"
+)
 # CONTRACT 1장 정해진 값
 CATEGORIES = ["BOOK", "CLOTHES", "ELECTRONICS", "LIVING", "ONLINE", "ETC"]
 PROHIBITED_TYPES = [

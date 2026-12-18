@@ -7,7 +7,7 @@ from google.genai import types
 from app.common import (
     MOCK_MODE,
     GEMINI_API_KEY,
-    GEMINI_MODEL,
+    GEMINI_POST_MODEL,
     CATEGORIES,
     PROHIBITED_TYPES,
     AiError,
@@ -91,16 +91,16 @@ def ask_gemini(req: PostAnalyzeRequest) -> PostAnalyzeResult:
 
     try:
         with genai.Client(
-    api_key=GEMINI_API_KEY,
-    http_options=types.HttpOptions(
-        timeout=15000,
-        retry_options=types.HttpRetryOptions(
-            attempts=1
+        api_key=GEMINI_API_KEY,
+        http_options=types.HttpOptions(
+            timeout=15000,
+            retry_options=types.HttpRetryOptions(
+                attempts=1
         ),
     ),
 ) as client:
             response = client.models.generate_content(
-                model=GEMINI_MODEL,
+                model=GEMINI_POST_MODEL,
                 contents=req.model_dump_json(),
                 config=types.GenerateContentConfig(
                     system_instruction=SYSTEM_PROMPT,
