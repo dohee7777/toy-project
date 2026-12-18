@@ -26,7 +26,7 @@
 
 | 항목 | 비고 |
 |---|---|
-| 사용할 AI 모델 | 미정 (외부 API / 공개 모델) |
+| 유사 글 매칭·게시글 분석에 쓸 모델 | 미정 |
 | 벡터 저장 위치·유사도 계산 위치 | 미정 (백엔드와 합의) |
 | 매칭 기준 점수 | 미정 (예시 글로 테스트 후 결정) |
 | 실제 응답 시간 | 미정 (모델 정한 뒤 측정) |
@@ -60,9 +60,13 @@ uvicorn app.main:app --reload --port 8000
 ## 현재 상태
 
 - 기술: Python + FastAPI
+- 시간표 인식: Gemini API로 구현 (`app/timetable.py`). `.env`에 `MOCK_MODE=false`, `GEMINI_API_KEY`를 넣으면 실제로 이미지를 읽음
+  - 시간표가 아니거나 읽은 수업이 없으면 `NOT_TIMETABLE`, 일요일 수업과 시각 형식이 틀린 수업은 결과에서 뺌
 - `.env`의 `MOCK_MODE=true`이면 AI를 부르지 않고 CONTRACT 형식의 예시 응답을 돌려줍니다. 백엔드는 이 상태로 먼저 연결 테스트를 할 수 있습니다.
   - `post-analyze`는 제목·설명에 "렌즈"가 있으면 금지 품목 응답을 돌려줍니다 (경고 화면 테스트용).
   - `embed`는 길이 8짜리 예시 벡터를 돌려줍니다. 실제 벡터 길이는 모델을 정한 뒤 바뀝니다.
 - 실제 AI 연결은 각 파일의 `TODO` 부분에 작성합니다.
 
-> API 키는 `.env`에만 넣고 커밋하지 마세요. 필요한 변수 이름은 `.env.example`에 적습니다.
+> API 키는 `.env`에만 넣고 커밋하지 마세요.
+>
+> `.env`에 넣는 값: `MOCK_MODE`(true면 예시 응답), `GEMINI_API_KEY`(Google AI Studio에서 발급), `GEMINI_MODEL`(사용할 Gemini 모델 이름)
