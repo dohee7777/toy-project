@@ -42,8 +42,7 @@ class TestNormalizeText(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
+
 
 @patch("app.embed.MOCK_MODE", False)
 class TestEmbedding(unittest.TestCase):
@@ -78,3 +77,5 @@ class TestEmbedding(unittest.TestCase):
         score_ac = sum(x * y for x, y in zip(a, c))
 
         self.assertGreater(score_ab, score_ac)
+if __name__ == "__main__":
+    unittest.main()
