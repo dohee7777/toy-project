@@ -28,7 +28,8 @@
 | ------------------------------- | ----------------------------------------------- |
 | 시간표 인식 모델                | Gemini API                                      |
 | 유사 글 매칭 모델               | intfloat/multilingual-e5-small                  |
-| 게시글 분석 모델                | 미정                                            |
+| 게시글 분석 모델                | gemini-3.1-flash-lite                           |
+| 게시글 분석 응답 시간           | 테스트 12건 기준 평균 약 1.07초                 |
 | 임베딩 벡터 차원                | 384                                             |
 | 임베딩 실행 환경                | 로컬 CPU                                        |
 | 벡터 저장 위치·유사도 계산 위치 | 백엔드 담당                                     |
@@ -71,7 +72,7 @@ uvicorn app.main:app --reload --port 8000
 - `embed`는 Mock 모드에서 8차원 예시 벡터를 반환하고,
   실제 AI 모드에서는 384차원 임베딩 벡터를 반환합니다.
 - `embed`는 실제 AI 모델 연동이 완료되었습니다.
-- `post-analyze`는 현재 Mock 모드로 구현되어 있습니다.
+- `post-analyze`는 Gemini API를 이용한 태그·카테고리 추천 및 금지 품목 감지 기능이 구현되어 있습니다.
 
 ## 유사 글 매칭 (POST /ai/embed)
 
@@ -184,4 +185,169 @@ python -m unittest discover -s tests -v
   >
   > - `MOCK_MODE`: true이면 예시 응답 반환
   > - `GEMINI_API_KEY`: Google AI Studio에서 발급한 API 키
-  > - `GEMINI_MODEL`: 사용할 Gemini 모델 이름
+  > - `GEMINI_MODEL`: 시간표 인식용 Gemini 모델
+  > - `GEMINI_POST_MODEL`: 게시글 분석용 Gemini 모델
+
+## 게시글 분석 (POST /ai/post-analyze)
+
+### 사용 기술
+
+- Python + FastAPI
+- Google Gemini API
+- 모델: gemini-3.1-flash-lite
+- Pydantic 기반 응답 데이터 검증
+
+### 주요 기능
+
+- 게시글 카테고리 1개 추천
+- 핵심 태그 3~5개 추천
+- 금지 품목 7종 감지 및 사유 반환
+
+### 동작 방식
+
+1. 백엔드에서 게시글 제목과 설명을 전달받습니다.
+2. Gemini API에 게시글과 분류 기준을 전달합니다.
+3. 한 번의 API 호출로 카테고리, 태그, 금지 품목을 분석합니다.
+4. Pydantic 및 추가 검증을 통해 응답 형식을 확인합니다.
+5. 분석 결과를 JSON 형식으로 반환합니다.
+
+### 환경변수 설정
+
+실제 AI 모델을 사용하려면 `.env`에 다음 설정을 적용합니다.
+
+```env
+MOCK_MODE=false
+GEMINI_API_KEY=
+GEMINI_POST_MODEL=gemini-3.1-flash-lite
+```
+
+- GEMINI_API_KEY에 발급받은 API 키를 입력합니다.
+- 시간표 인식과 게시글 분석의 모델을 독립적으로 설정할 수 있습니다.
+- MOCK_MODE는 AI 서버 공통 설정입니다.
+
+### 요청 예시
+
+```json
+{
+  "title": "파이썬 전공책 판매합니다",
+  "description": "컴퓨터공학과 1학년 수업에서 사용한 교재입니다."
+}
+```
+
+### 정상 게시글 응답 예시
+
+```json
+{
+  "success": true,
+  "data": {
+    "category": "BOOK",
+    "tags": ["파이썬", "전공책", "컴퓨터공학"],
+    "prohibited": false,
+    "prohibitedType": null,
+    "reason": null
+  }
+}
+```
+
+### 금지 품목 응답 예시
+
+```json
+{
+  "success": true,
+  "data": {
+    "category": "ETC",
+    "tags": ["콘택트렌즈", "컬러렌즈", "미개봉"],
+    "prohibited": true,
+    "prohibitedType": "CONTACT_LENS",
+    "reason": "콘택트렌즈는 거래 금지 품목입니다."
+  }
+}
+```
+
+### 카테고리 분류
+
+| 코드        | 카테고리    |
+| ----------- | ----------- |
+| BOOK        | 교재·도서   |
+| CLOTHES     | 과잠·의류   |
+| ELECTRONICS | 전자기기    |
+| LIVING      | 생활·자취   |
+| ONLINE      | 온라인 상품 |
+| ETC         | 기타        |
+
+### 금지 품목 분류
+
+| 코드             | 품목                 |
+| ---------------- | -------------------- |
+| CONTACT_LENS     | 콘택트렌즈           |
+| SCALPED_TICKET   | 암표                 |
+| COUNTERFEIT      | 이미테이션           |
+| MEDICINE_MEDICAL | 의약품·의료기기      |
+| COSMETIC_PORTION | 화장품 소분          |
+| ONLINE_BANNED    | 인터넷 거래금지 품목 |
+| MONEY_LENDING    | 소액·급전 융통       |
+
+### 응답 검증 및 예외 처리
+
+- 카테고리 및 금지 품목 코드 검증
+- 태그 개수, 중복 및 빈 값 검증
+- 금지 품목 사유 누락 검사
+- Gemini API 타임아웃 15초 설정
+- Gemini SDK 자동 재시도 비활성화
+
+### 오류 응답 예시
+
+```json
+{
+  "success": false,
+  "code": "AI_ERROR",
+  "message": "게시글 분석 중 오류가 발생했습니다."
+}
+```
+
+| HTTP 상태 코드 | 설명                                     |
+| -------------- | ---------------------------------------- |
+| 400            | 요청 형식 오류                           |
+| 500            | API 키 설정 오류                         |
+| 502            | Gemini API 호출 실패 또는 응답 검증 실패 |
+
+### 성능 측정
+
+Gemini 3.1 Flash Lite를 사용하여 예시 게시글 12건을
+순차적으로 분석한 결과입니다.
+
+| 측정 항목           | 결과      |
+| ------------------- | --------- |
+| API 호출 성공       | 12/12     |
+| 금지 품목 판별      | 7/7       |
+| 정상 품목 판별      | 5/5       |
+| 태그 개수 조건 충족 | 12/12     |
+| 평균 응답 시간      | 약 1.07초 |
+| 최소 응답 시간      | 약 0.93초 |
+| 최대 응답 시간      | 약 1.29초 |
+
+위 결과는 제한된 테스트 데이터에 대한 측정 결과이며,
+실제 게시글 및 외부 API 상태에 따라 달라질 수 있습니다.
+
+### 테스트
+
+`ai` 폴더에서 실행합니다.
+
+```bash
+python -m unittest discover -s tests -p "test_post_analyze.py" -v
+```
+
+- 정상 게시글 응답 검증
+- 금지 품목 응답 검증
+- 잘못된 AI 응답 처리 검증
+- API 타임아웃 오류 처리 검증
+
+자동 테스트에서는 Gemini API 호출을 모킹하여
+실제 API 사용량이 발생하지 않습니다.
+
+### 참고 사항
+
+- 게시글 제목과 설명만 분석하며 사진은 분석하지 않습니다.
+- 금지 품목으로 판단된 경우에도 분석 성공 응답을 반환합니다.
+- 실제 게시글 등록 제한은 백엔드에서 처리합니다.
+- AI 분석 실패 시 정상 품목으로 간주하지 않습니다.
