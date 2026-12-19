@@ -112,9 +112,6 @@ public class AuthController {
                 || password == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "LOGIN_FAILED", "학번 또는 비밀번호가 맞지 않아요.");
         }
-        if ("SUSPENDED".equals(user.getVerifyStatus())) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_SUSPENDED", "이용이 정지된 계정이에요.");
-        }
         return ApiResponse.ok(tokenResponse(user));
     }
 

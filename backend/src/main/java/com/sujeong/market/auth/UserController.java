@@ -146,6 +146,7 @@ public class UserController {
         data.put("lastSeenAt", lastSeen(user));
         data.put("completedCount", user.getCompletedCount());
         data.put("cancelCount", user.getCancelCount());
+        data.put("reviewCount", 0);   // TODO: 후기 기능 만들 때 실제 값으로
         data.put("bio", user.getBio());
         return ApiResponse.ok(data);
     }
@@ -162,6 +163,10 @@ public class UserController {
         return PostCardMapper.iso(t);
     }
 
+    private static String isoOrNull(LocalDateTime t) {
+        return t == null ? null : PostCardMapper.iso(t);
+    }
+
     private Map<String, Object> toMe(User user) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("id", user.getId());
@@ -173,6 +178,7 @@ public class UserController {
         data.put("bio", user.getBio());
         data.put("completedCount", user.getCompletedCount());
         data.put("cancelCount", user.getCancelCount());
+        data.put("reviewCount", 0);   // TODO: 후기 기능 만들 때 실제 값으로
         data.put("freeTimeRegistered", freeTimeRepository.existsByUserId(user.getId()));
         data.put("verifyStatus", user.getVerifyStatus());
         data.put("isReverifyPeriod", reverifyPolicy.isPeriod(user));
@@ -187,12 +193,13 @@ public class UserController {
         counts.put("likes", likeRepository.findByUserIdOrderByCreatedAtDescIdDesc(user.getId()).size());
         data.put("counts", counts);
 
-        // 정지 정보는 아직 저장하는 곳이 없어서 값은 비워 둠
+        // 정지 계정일 때만 정지 정보를 줌
         Map<String, Object> suspension = null;
         if ("SUSPENDED".equals(user.getVerifyStatus())) {
             suspension = new LinkedHashMap<>();
-            suspension.put("reason", null);
-            suspension.put("until", null);
+            suspension.put("reason", user.getSuspensionReason());
+            suspension.put("startedAt", isoOrNull(user.getSuspendedAt()));
+            suspension.put("until", isoOrNull(user.getSuspendedUntil()));
         }
         data.put("suspension", suspension);
         return data;

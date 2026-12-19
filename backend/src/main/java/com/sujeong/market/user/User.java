@@ -50,6 +50,12 @@ public class User {
     // ---- 재인증 ----
     private LocalDateTime reverifiedAt; // 마지막으로 재인증한 시각 (없으면 한 적 없음)
 
+    // ---- 이용 정지 (SUSPENDED일 때만 의미 있음) ----
+    @Column(length = 200)
+    private String suspensionReason;      // 정지 사유
+    private LocalDateTime suspendedAt;    // 정지 시작 시각
+    private LocalDateTime suspendedUntil; // 정지 끝나는 시각
+
     protected User() {
     }
 
@@ -76,6 +82,9 @@ public class User {
     public int getCancelCount() { return cancelCount; }
     public LocalDateTime getLastSeenAt() { return lastSeenAt; }
     public LocalDateTime getReverifiedAt() { return reverifiedAt; }
+    public String getSuspensionReason() { return suspensionReason; }
+    public LocalDateTime getSuspendedAt() { return suspendedAt; }
+    public LocalDateTime getSuspendedUntil() { return suspendedUntil; }
 
     public void changePasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
@@ -96,5 +105,13 @@ public class User {
     public void markReverified() {
         this.verifyStatus = "NORMAL";
         this.reverifiedAt = LocalDateTime.now();
+    }
+
+    // 이용 정지 (신고 기능 만들 때 사용). until이 null이면 기간 미정
+    public void suspend(String reason, LocalDateTime until) {
+        this.verifyStatus = "SUSPENDED";
+        this.suspensionReason = reason;
+        this.suspendedAt = LocalDateTime.now();
+        this.suspendedUntil = until;
     }
 }
