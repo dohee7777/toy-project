@@ -1,5 +1,6 @@
-import { PlaceholderScreen } from "@/components/PlaceholderScreen";
+import { ChatListScreen } from "@/features/chat/ChatListScreen";
 
+// CH-01 채팅 목록
 export default function ChatScreen() {
-  return <PlaceholderScreen title="채팅" />;
+  return <ChatListScreen />;
 }

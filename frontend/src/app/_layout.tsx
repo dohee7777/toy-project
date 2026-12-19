@@ -59,6 +59,7 @@ function RootNavigator() {
         <Stack.Screen name="posts/write" options={{ animation: "slide_from_bottom" }} />
         <Stack.Screen name="posts/write-done" options={{ animation: "fade", gestureEnabled: false }} />
         <Stack.Screen name="browse" />
+        <Stack.Screen name="chats/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />
