@@ -108,6 +108,7 @@ public class UserPostsController {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("items", cardMapper.toCards(page, viewerId));
         data.put("nextCursor", to < total ? String.valueOf(to) : null);
+        data.put("total", total);
         return ApiResponse.ok(data);
     }
 
