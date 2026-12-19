@@ -1,7 +1,9 @@
 package com.sujeong.market.chat;
 
 import com.sujeong.market.meta.MetaController;
+import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostCardMapper;
+import com.sujeong.market.post.PostRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -12,14 +14,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// 메시지를 명세 모양으로 바꿈. 약속 카드면 appointment 정보를 같이 넣음
+// 메시지를 명세 모양으로 바꿈. 약속 카드면 appointment, 교환 제안 카드면 proposal 정보를 같이 넣음
 @Component
 public class ChatMessageMapper {
 
     private final AppointmentRepository appointmentRepository;
+    private final ExchangeProposalRepository proposalRepository;
+    private final PostRepository postRepository;
 
-    public ChatMessageMapper(AppointmentRepository appointmentRepository) {
+    public ChatMessageMapper(AppointmentRepository appointmentRepository,
+                             ExchangeProposalRepository proposalRepository, PostRepository postRepository) {
         this.appointmentRepository = appointmentRepository;
+        this.proposalRepository = proposalRepository;
+        this.postRepository = postRepository;
     }
 
     public Map<String, Object> toMessage(ChatMessage m) {
@@ -27,14 +34,24 @@ public class ChatMessageMapper {
     }
 
     public List<Map<String, Object>> toMessages(List<ChatMessage> messages) {
-        Set<Long> ids = new HashSet<>();
+        // 약속 카드
+        Set<Long> appointmentIds = new HashSet<>();
+        Set<Long> proposalIds = new HashSet<>();
         for (ChatMessage m : messages) {
-            if (m.getAppointmentId() != null) ids.add(m.getAppointmentId());
+            if (m.getAppointmentId() != null) appointmentIds.add(m.getAppointmentId());
+            if (m.getExchangeProposalId() != null) proposalIds.add(m.getExchangeProposalId());
         }
         Map<Long, Appointment> appointments = new HashMap<>();
-        if (!ids.isEmpty()) {
-            for (Appointment a : appointmentRepository.findAllById(ids)) appointments.put(a.getId(), a);
+        if (!appointmentIds.isEmpty()) {
+            for (Appointment a : appointmentRepository.findAllById(appointmentIds)) appointments.put(a.getId(), a);
         }
+
+        // 교환 제안 카드 + 제안한 글
+        Map<Long, ExchangeProposal> proposals = new HashMap<>();
+        if (!proposalIds.isEmpty()) {
+            for (ExchangeProposal p : proposalRepository.findAllById(proposalIds)) proposals.put(p.getId(), p);
+        }
+        Map<Long, Post> offeredPosts = loadOfferedPosts(proposals.values());
 
         List<Map<String, Object>> out = new ArrayList<>();
         for (ChatMessage m : messages) {
@@ -46,6 +63,8 @@ public class ChatMessageMapper {
             msg.put("content", m.getContent());
             msg.put("appointment", m.getAppointmentId() == null ? null
                     : toAppointment(appointments.get(m.getAppointmentId())));
+            ExchangeProposal p = m.getExchangeProposalId() == null ? null : proposals.get(m.getExchangeProposalId());
+            msg.put("proposal", p == null ? null : buildProposal(p, offeredPosts.get(p.getOfferedPostId())));
             msg.put("sentAt", PostCardMapper.iso(m.getCreatedAt()));
             out.add(msg);
         }
@@ -66,11 +85,48 @@ public class ChatMessageMapper {
         return m;
     }
 
+    // 명세: {id, offeredPost | otherItem, status} + proposedBy
+    public Map<String, Object> toProposal(ExchangeProposal p) {
+        if (p == null) return null;
+        return buildProposal(p, loadOfferedPosts(List.of(p)).get(p.getOfferedPostId()));
+    }
+
     public static Map<String, Object> place(Integer placeId) {
         if (placeId == null) return null;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", placeId);
         m.put("name", MetaController.placeName(placeId));
         return m;
+    }
+
+    private static Map<String, Object> buildProposal(ExchangeProposal p, Post offered) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", p.getId());
+        Map<String, Object> postMap = null;
+        if (offered != null) {
+            postMap = new LinkedHashMap<>();
+            postMap.put("id", offered.getId());
+            postMap.put("title", offered.getTitle());
+            postMap.put("thumbnailUrl", offered.getImageUrls().isEmpty() ? null : offered.getImageUrls().get(0));
+            postMap.put("price", offered.getPrice());
+            postMap.put("status", offered.getStatus());
+        }
+        m.put("offeredPost", postMap);   // 글이 삭제됐거나 기타 물건이면 null
+        m.put("otherItem", p.getOtherItem());
+        m.put("status", p.getStatus());
+        m.put("proposedBy", p.getProposerId());
+        return m;
+    }
+
+    private Map<Long, Post> loadOfferedPosts(Iterable<ExchangeProposal> list) {
+        Set<Long> ids = new HashSet<>();
+        for (ExchangeProposal p : list) {
+            if (p.getOfferedPostId() != null) ids.add(p.getOfferedPostId());
+        }
+        Map<Long, Post> posts = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (Post post : postRepository.findAllById(ids)) posts.put(post.getId(), post);
+        }
+        return posts;
     }
 }
