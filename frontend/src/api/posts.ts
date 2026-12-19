@@ -1,8 +1,8 @@
 // 글 목록·검색, 카테고리, 알림 수, 글 상세·찜·상태 변경·끌올·삭제, 글 등록·수정 API (노션 API 명세서 3·4장)
-// EXPO_PUBLIC_USE_MOCK=true 이면 서버 대신 src/api/mock/posts.ts 사용
+// 목업 스위치(src/api/mockFlags.ts)가 posts 이면 서버 대신 src/api/mock/posts.ts 사용
 
 import type { Campus } from "./auth";
-import { USE_MOCK } from "./auth";
+import { isMock } from "./mockFlags";
 import { api } from "./client";
 import { mockPostsApi } from "./mock/posts";
 
@@ -221,4 +221,4 @@ const realPostsApi: PostsApi = {
   getMatches: (id) => api.get(`/posts/${id}/matches`),
 };
 
-export const postsApi: PostsApi = USE_MOCK ? mockPostsApi : realPostsApi;
+export const postsApi: PostsApi = isMock("posts") ? mockPostsApi : realPostsApi;

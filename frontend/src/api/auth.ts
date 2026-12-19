@@ -1,8 +1,9 @@
 // 가입·인증 API (노션 API 명세서 2장)
-// EXPO_PUBLIC_USE_MOCK=true 이면 서버 대신 src/api/mock/auth.ts 사용 (서버가 꺼져 있을 때 화면 개발용)
+// 목업 스위치(src/api/mockFlags.ts)가 auth 이면 서버 대신 src/api/mock/auth.ts 사용 (서버가 꺼져 있을 때 화면 개발용)
 
 import { api } from "./client";
 import { mockAuthApi } from "./mock/auth";
+import { isMock } from "./mockFlags";
 
 export type Campus = "SUJEONG" | "UNJEONG";
 
@@ -81,8 +82,6 @@ const realAuthApi: AuthApi = {
     api.post("/auth/password-reset", { resetToken, newPassword }, PUBLIC),
 };
 
-export const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === "true";
-
-export const authApi: AuthApi = USE_MOCK ? mockAuthApi : realAuthApi;
+export const authApi: AuthApi = isMock("auth") ? mockAuthApi : realAuthApi;
 
 export const SCHOOL_EMAIL_DOMAIN = "@sungshin.ac.kr";

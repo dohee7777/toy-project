@@ -1,9 +1,9 @@
 // 알림 API (노션 API 명세서 8장, NT-01). 새 알림 수(종 빨간 점)는 posts.ts 의 getUnreadNotificationCount
-// EXPO_PUBLIC_USE_MOCK=true 이면 서버 대신 src/api/mock/notifications.ts 사용
+// 목업 스위치(src/api/mockFlags.ts)가 notifications 이면 서버 대신 src/api/mock/notifications.ts 사용
 // - 서버에 아직 알림 API 없음 → 열리기 전까지는 목업으로 확인
 // - "오늘/이전" 구분은 앱이 createdAt 으로 처리
 
-import { USE_MOCK } from "./auth";
+import { isMock } from "./mockFlags";
 import { api } from "./client";
 import { mockNotificationsApi } from "./mock/notifications";
 
@@ -48,4 +48,4 @@ const realNotificationsApi: NotificationsApi = {
   markAllRead: () => api.patch("/notifications/read-all"),
 };
 
-export const notificationsApi: NotificationsApi = USE_MOCK ? mockNotificationsApi : realNotificationsApi;
+export const notificationsApi: NotificationsApi = isMock("notifications") ? mockNotificationsApi : realNotificationsApi;

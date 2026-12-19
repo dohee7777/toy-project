@@ -1,11 +1,11 @@
 // 마이 API (노션 API 명세서 2장 MY-05·MY-07, 4장 MY-01·PF-01, 8장 알림·마이)
-// EXPO_PUBLIC_USE_MOCK=true 이면 서버 대신 src/api/mock/my.ts 사용
+// 목업 스위치(src/api/mockFlags.ts)가 my 이면 서버 대신 src/api/mock/my.ts 사용
 // - 내 정보·프로필 수정·내 글 관리·찜 목록·상대 프로필·상대 글 목록: BE be/likes-profile 브랜치에 구현됨 (머지 전)
 // - 거래 내역·반납 확인·알림 설정·탈퇴·문의하기: 서버에 아직 없음 → 명세 기준으로 작성
-//   (받은 후기 수 reviewCount 는 명세에 없어서 오면 쓰고, 없으면 0)
+//   (받은 후기 수 reviewCount 는 BE 추가 예정(PR #33), 없으면 0)
 
 import type { Campus, VerifyStatus } from "./auth";
-import { USE_MOCK } from "./auth";
+import { isMock } from "./mockFlags";
 import { api } from "./client";
 import { mockMyApi } from "./mock/my";
 import type { Direction, Page, PostCard, PostSort, PostStatus } from "./posts";
@@ -78,7 +78,7 @@ export type Transaction = {
   partner: { id?: number; nickname: string } | null;
   type: TransactionType;
   status: TransactionStatus;
-  // 명세에 없음(BE 확인 필요): 카드 위 날짜, 반납 확인 버튼(빌려준 사람만) 표시용
+  // BE 추가(12/18): 카드 위 날짜, 반납 확인 버튼(빌려준 사람만) 표시용
   createdAt?: string | null;
   myRole?: "SELLER" | "BUYER";
   completedAt: string | null;
@@ -135,4 +135,4 @@ const realMyApi: MyApi = {
   sendInquiry: (body) => api.post("/inquiries", body),
 };
 
-export const myApi: MyApi = USE_MOCK ? mockMyApi : realMyApi;
+export const myApi: MyApi = isMock("my") ? mockMyApi : realMyApi;

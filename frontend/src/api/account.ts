@@ -1,10 +1,10 @@
 // 계정 상태 API (노션 API 명세서 2장 AU-01·AU-02·AU-03)
-// EXPO_PUBLIC_USE_MOCK=true 이면 서버 대신 src/api/mock/account.ts 사용
+// 목업 스위치(src/api/mockFlags.ts)가 account 이면 서버 대신 src/api/mock/account.ts 사용
 // 재인증·졸업 처리 API는 서버에 아직 없음 → 명세 기준으로 작성
 // 이용 정지 정보(AU-02)는 GET /users/me 의 suspension 을 씀
 
 import type { VerifyStatus } from "./auth";
-import { USE_MOCK } from "./auth";
+import { isMock } from "./mockFlags";
 import { api } from "./client";
 import { mockAccountApi } from "./mock/account";
 
@@ -31,4 +31,4 @@ const realAccountApi: AccountApi = {
   graduate: () => api.post("/users/me/graduate"),
 };
 
-export const accountApi: AccountApi = USE_MOCK ? mockAccountApi : realAccountApi;
+export const accountApi: AccountApi = isMock("account") ? mockAccountApi : realAccountApi;

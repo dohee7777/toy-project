@@ -56,12 +56,12 @@ export function TransactionsScreen({ initialTab = "BUY" }: { initialTab?: Transa
   );
 
   const limited = user?.verifyStatus === "UNVERIFIED";
-  // 졸업 계정(AU-03)은 거래 내역 열람만 가능: 글 상세로 가지 않고 버튼은 안내만
+  // 졸업 계정(AU-03)은 글 상세로 가지 않음. 반납 확인은 가능(BE 답변 12/18), 후기는 안내만
   const graduated = user?.verifyStatus === "GRADUATED";
 
   const onAction = (t: Transaction, action: TransactionAction) => {
-    if (graduated) toast.show("졸업 계정은 거래 내역만 볼 수 있어요");
-    else if (action === "return") setReturning(t);
+    if (action === "return") setReturning(t);
+    else if (graduated) toast.show("졸업 계정은 거래 내역만 볼 수 있어요");
     else toast.show("후기 쓰기는 준비 중이에요");
   };
 
