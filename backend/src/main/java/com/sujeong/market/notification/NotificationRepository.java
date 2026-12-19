@@ -18,4 +18,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
                                                                LocalDateTime after);
 
     boolean existsByUserIdAndTypeAndCreatedAtAfter(Long userId, String type, LocalDateTime after);
+
+    boolean existsByUserIdAndTitleAndCreatedAtAfter(Long userId, String title, LocalDateTime after);
+
+    boolean existsByUserIdAndTitleAndTargetIdAndCreatedAtAfter(Long userId, String title, Long targetId,
+                                                                LocalDateTime after);
 }

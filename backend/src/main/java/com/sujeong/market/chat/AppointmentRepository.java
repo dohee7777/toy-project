@@ -7,4 +7,6 @@ import java.util.List;
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
 
     List<Appointment> findByChatRoomIdOrderByIdDesc(Long chatRoomId);
+
+    List<Appointment> findByStatusAndDate(String status, java.time.LocalDate date);
 }

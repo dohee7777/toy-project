@@ -79,13 +79,14 @@ public class TransactionService {
         ChatRoom room = tx.getChatRoomId() == null ? null : roomRepository.findById(tx.getChatRoomId()).orElse(null);
         List<Outgoing> events = new ArrayList<>();
         Post post = postRepository.findById(tx.getPostId()).orElse(null);
-        String name = NotificationService.quote(post == null ? "거래" : post.getTitle());
         Long otherId = tx.getSellerId().equals(userId) ? tx.getPartnerId() : tx.getSellerId();
 
         if (!tx.bothCompleted()) {
             if (room != null) events.add(system(room, me.getNickname() + "님이 거래 완료를 눌렀어요."));
+            // 다른 한 사람에게 (누르면 채팅방)
             notificationService.notify(otherId, "STATUS", me.getNickname() + "님이 거래 완료를 눌렀어요",
-                    name + " 거래 완료를 눌러 주세요", "TRANSACTION", tx.getId());
+                    "거래를 마쳤다면 완료를 눌러 주세요", room != null ? "CHAT_ROOM" : "TRANSACTION",
+                    room != null ? room.getId() : tx.getId());
         } else {
             boolean offer = post == null || "OFFER".equals(post.getDirection());
             if ("RENT".equals(tx.getKind())) {
@@ -105,10 +106,16 @@ public class TransactionService {
             user(tx.getSellerId()).increaseCompletedCount();
             user(tx.getPartnerId()).increaseCompletedCount();
             if (room != null) events.add(system(room, "거래가 완료됐어요."));
-            boolean renting = "RENTING".equals(tx.getStatus());
-            notificationService.notify(otherId, "STATUS",
-                    name + (renting ? " 대여가 시작됐어요" : " 거래가 완료됐어요"),
-                    renting ? "반납 예정일 " + tx.getDueDate() : null, "TRANSACTION", tx.getId());
+            if ("RENTING".equals(tx.getStatus())) {
+                // 대여는 반납 확인 때 거래 완료. 지금은 대여 시작만 알림 (양쪽)
+                String name = NotificationService.quote(post == null ? "대여" : post.getTitle());
+                for (Long id : List.of(tx.getSellerId(), tx.getPartnerId())) {
+                    notificationService.notify(id, "STATUS", name + " 대여가 시작됐어요",
+                            "반납일 " + NotificationService.day(tx.getDueDate()), "TRANSACTION", tx.getId());
+                }
+            } else {
+                notifyCompleted(tx);
+            }
         }
         return new Result(Map.of("transaction", toMap(tx)), events);
     }
@@ -130,9 +137,7 @@ public class TransactionService {
         List<Outgoing> events = new ArrayList<>();
         ChatRoom room = tx.getChatRoomId() == null ? null : roomRepository.findById(tx.getChatRoomId()).orElse(null);
         if (room != null) events.add(system(room, "반납이 확인됐어요."));
-        notificationService.notify(tx.getPartnerId(), "STATUS",
-                NotificationService.quote(post == null ? "대여" : post.getTitle()) + " 반납이 확인됐어요",
-                null, "TRANSACTION", tx.getId());
+        notifyCompleted(tx);   // 대여는 반납 완료가 거래 완료
         return new Result(Map.of("transaction", toMap(tx)), events);
     }
 
@@ -160,8 +165,8 @@ public class TransactionService {
         List<Outgoing> events = new ArrayList<>();
         events.add(system(room, "나눔 받을 사람으로 선택됐어요."));
         notificationService.notify(room.getPartnerId(), "STATUS",
-                NotificationService.quote(post.getTitle()) + " 나눔 받을 사람으로 선택됐어요",
-                "채팅방에서 약속을 잡아 보세요", "TRANSACTION", tx.getId());
+                NotificationService.quote(post.getTitle()) + " 나눔 받을 사람으로 정해졌어요",
+                "약속을 잡아 보세요", "CHAT_ROOM", room.getId());
         return new Result(Map.of("transactionId", tx.getId()), events);
     }
 
@@ -286,6 +291,16 @@ public class TransactionService {
     }
 
     // ================= 도우미 =================
+    // 거래 완료 알림 (양쪽): "거래가 완료됐어요 / ○○님에게 후기를 남겨 주세요". 누르면 후기 쓰기
+    private void notifyCompleted(Transaction tx) {
+        User seller = userRepository.findById(tx.getSellerId()).orElse(null);
+        User partner = userRepository.findById(tx.getPartnerId()).orElse(null);
+        notificationService.notify(tx.getSellerId(), "STATUS", "거래가 완료됐어요",
+                (partner == null ? "상대" : partner.getNickname()) + "님에게 후기를 남겨 주세요", "TRANSACTION", tx.getId());
+        notificationService.notify(tx.getPartnerId(), "STATUS", "거래가 완료됐어요",
+                (seller == null ? "상대" : seller.getNickname()) + "님에게 후기를 남겨 주세요", "TRANSACTION", tx.getId());
+    }
+
     // 이 글로 진행 중인 다른 거래를 취소하고, 그 거래에 묶여 있던 글은 원래 상태로
     private void cancelOthers(Transaction done, Post post) {
         if (post == null) return;
