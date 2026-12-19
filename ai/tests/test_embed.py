@@ -2,7 +2,7 @@ import math
 import unittest
 from unittest.mock import patch
 
-from app.embed import EmbedRequest, embed_post, normalize_text
+from app.embed import EmbedRequest, embed_post, normalize_text,build_embedding_text
 class TestNormalizeText(unittest.TestCase):
 
     def test_department(self):
@@ -77,5 +77,43 @@ class TestEmbedding(unittest.TestCase):
         score_ac = sum(x * y for x, y in zip(a, c))
 
         self.assertGreater(score_ab, score_ac)
+        
+        
+class TestEmbeddingText(unittest.TestCase):
+    def test_remove_trade_expression(self):
+        self.assertEqual(
+            build_embedding_text(
+                "맥북 에어 M2 판매",
+                "충전기 포함",
+                ["노트북"]
+            ),
+            "맥북 에어 m2"
+        )
+
+    def test_short_title(self):
+        self.assertEqual(
+            build_embedding_text(
+                "전공책 판매",
+                "자료구조 교재입니다",
+                ["교재"]
+            ),
+            "전공책 자료구조 교재입니다 교재"
+        )
+
+    def test_department_alias(self):
+        self.assertEqual(
+            build_embedding_text(
+                "컴공 과잠 구해요",
+                "",
+                []
+            ),
+            "컴퓨터공학과 과잠"
+        )
+
+    def test_empty_after_preprocessing(self):
+        self.assertEqual(
+            build_embedding_text("판매", "", []),
+            "판매"
+        )
 if __name__ == "__main__":
     unittest.main()

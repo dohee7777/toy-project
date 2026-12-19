@@ -50,6 +50,29 @@ def normalize_text(text: str) -> str:
 
     return text
 
+def build_embedding_text(
+    title: str,
+    description: str,
+    tags: list[str]
+) -> str:
+    """게시글 제목을 중심으로 임베딩 입력 문장을 구성한다."""
+
+    # 상품명 및 교내 용어 정규화
+    original_title = normalize_text(title)
+    title =original_title
+    # 제목 끝의 거래 관련 표현 제거
+    title = re.sub(
+        r"\s*(판매합니다|판매|팝니다|팔아요|삽니다|구합니다|구해요|구함)$",
+        "",
+        title
+    ).strip()
+
+    # 제목이 짧으면 설명과 태그로 정보 보완
+    if len(title.replace(" ", "")) < 4:
+        text = f"{title} {description} {' '.join(tags)}"
+        return normalize_text(text) or original_title
+
+    return title
 
 @lru_cache(maxsize=1)
 def _load_model():
@@ -76,7 +99,11 @@ def embed_post(req: EmbedRequest):
         return ok({"postId": req.postId, "vector": vector})
 
     try:
-        text = normalize_text(text)
+        text = build_embedding_text(
+            req.title,
+            req.description,
+            req.tags
+        )
         # 첫 요청이 동시에 들어와도 모델을 한 번만 로드한다.
         with _model_lock:
             model = _load_model()
