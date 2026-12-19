@@ -8,6 +8,8 @@
 - Spring Web, Spring Data JPA (Hibernate)
 - MySQL
 - 인증: JWT(JJWT), 비밀번호 BCrypt
+- 실시간 채팅: Spring WebSocket (순수 WebSocket, JSON)
+- 날짜 알림: Spring 스케줄러 (`@Scheduled`)
 - 이미지: Cloudinary에 앱이 직접 업로드, 서버는 URL만 저장·검사
 - AI: 팀 AI 서버(FastAPI, `ai/` 폴더)를 백엔드가 호출
 
@@ -68,6 +70,33 @@ cd backend
 curl http://localhost:8080/api/health
 ```
 
+## 실시간 채팅 (WebSocket)
+
+- 연결: `ws://localhost:8080/ws/chat?token={accessToken}` (ngrok이면 `wss://....ngrok-free.dev/ws/chat?token=...`)
+- 앱 → 서버
+    - 메시지 보내기: `{"type":"SEND","chatRoomId":1,"kind":"TEXT","content":"안녕하세요"}` (사진은 `kind:"IMAGE"`, content에 Cloudinary 주소)
+    - 읽음: `{"type":"READ","chatRoomId":1,"lastMessageId":55}`
+- 서버 → 앱
+    - `MESSAGE`: 새 메시지 (보낸 사람에게도 감)
+    - `READ_ACK`: 상대가 읽음
+    - `APPOINTMENT_UPDATE`: 약속 카드 상태 변경
+    - `EXCHANGE_PROPOSAL_UPDATE`: 교환 제안 카드 상태 변경
+    - `NOTIFICATION`: 새 알림 (종 빨간 점)
+    - `ERROR`: 잘못된 요청 (보낸 사람에게만)
+- 채팅방 만들기·목록·메시지 목록·나가기, 약속·거래·교환 제안은 REST API로 하고, 결과는 위 이벤트로 실시간 전달
+
+## 시간에 맞춰 보내는 알림
+
+서버 안의 스케줄러가 보냄. 서버를 켤 때도 한 번 돌고, 같은 알림은 두 번 보내지 않음.
+
+| 언제 | 알림 |
+| --- | --- |
+| 5분마다 | 약속 1시간 전 (양쪽) |
+| 매일 오전 9시 | 반납일 하루 전(빌린 사람), 반납일 지남(양쪽), 새 학기 시간표(개강 7일 전), 재인증 시작·마감 7일 전·전날·이용 제한 |
+
+- 개강일은 설정 `notification.semester-starts`(쉼표로 구분, 기본 `2027-03-02,2027-09-01`). 학기마다 바꿈
+- 알림 문구는 개발 전달 문서 '알림 목록' 기준
+
 ## AI 서버 (시간표 캡처 인식 등)
 
 시간표 캡처 인식(`POST /api/timetable/recognize`)은 백엔드가 AI 서버를 불러서 처리함. 이 기능을 쓰려면 AI 서버도 같이 켜야 함.
@@ -96,7 +125,7 @@ ngrok http 8080
 
 | 항목 | 값 |
 | --- | --- |
-| 학번 | 20250001 ~ 20250003 |
+| 학번 | 20250001 ~ 20250003 (신고 테스트용 20250004는 테스트 중 정지될 수 있음) |
 | 비밀번호 | `test1234!` |
 | 학과 코드 | `CSE` |
 | 이메일 인증 코드 | 항상 `123456` (실제 메일은 보내지 않음) |
@@ -114,6 +143,11 @@ ngrok http 8080
 | `freetime` | 공강 시간표 조회·저장 |
 | `timetable` | 시간표 캡처 인식 (AI 서버 호출) |
 | `inquiry` | 문의하기 |
+| `chat` | 채팅방·메시지(REST, WebSocket), 약속, 교환 제안 |
+| `trade` | 거래 완료·반납 확인·나눔 받을 사람 선택·거래 내역·마이페이지 숫자 |
+| `notification` | 알림 목록·읽음·설정, 시간에 맞춰 보내는 알림(스케줄러) |
+| `review` | 후기 쓰기·받은 후기 |
+| `report` | 신고하기·내 신고 결과·자동 이용 정지 |
 | `common` | 공통 응답(`ApiResponse`)·예외(`ApiException`, `GlobalExceptionHandler`) |
 
 ## 구현 현황
@@ -125,9 +159,21 @@ ngrok http 8080
 | 찜, 내 글 관리, 상대 프로필·상대 글 목록 | 완료 |
 | 문의하기, 공강 시간표 | 완료 |
 | 시간표 캡처 인식 (AI 연결) | 완료 |
-| 태그·카테고리 추천, 금지 품목 검사, 유사 글 매칭 (AI 연결) | 예정 |
-| 채팅·약속·거래, WebSocket | 예정 |
-| 교환 제안, 알림 | 예정 |
+| 태그·카테고리 추천, 금지 품목 검사, 유사 글 매칭 (AI 연결) | 완료 (PR 머지 대기) |
+| 채팅 REST·WebSocket | 완료 |
+| 약속(겹치는 공강 추천·제안·수락·변경·취소), 거래(완료·반납·나눔 선택·거래 내역) | 완료 |
+| 교환 제안, 알림(목록·읽음·설정·날짜 알림) | 완료 |
+| ⭐ 후기, ⭐ 신고(3명 신고 시 자동 7일 정지) | 완료 |
+| 매칭 알림(MATCH) | AI 연결 머지 후 |
+| ⭐ 차단, 키워드 알림, 처분 기한, 신원 공개 카드, 합의 취소, 푸시 알림 | 예정 |
+
+## PR 머지 순서
+
+PR이 이어져 있어서 순서대로 머지함 (머지 후 브랜치 삭제하면 다음 PR 기준이 자동으로 `main`이 됨).
+
+`be/chat-ws` → `be/appointment` → `be/exchange` → `be/notification` → `be/review` → `be/notification-text` → `be/report` → `be/readme-update`
+
+`be/ai-connect`는 따로라 아무 때나 머지 가능.
 
 ## 작업 규칙
 
@@ -139,8 +185,10 @@ ngrok http 8080
 
 ## 알려진 TODO
 
-- 이메일 실제 발송(현재는 개발용 고정 코드)
+- 이메일 실제 발송(현재는 개발용 고정 코드). 붙일 때 `EMAIL_SEND_FAILED`(502) 추가
 - 재인증 마감 후 자동 상태 전환
-- 배포 전 CORS 허용 주소 좁히기
+- 배포 전 CORS·WebSocket 허용 주소 좁히기
 - JWT 비밀키를 설정 파일로 분리
+- AI 연결 머지 후: 매칭 알림(MATCH), 글 상세 `linkedPost.dueDate`, 글 상세 작성자 후기 키워드
+- 신고 처리 상태 변경·정지 해제는 지금 DB에서 직접 함 (관리자 화면 없음)
 
