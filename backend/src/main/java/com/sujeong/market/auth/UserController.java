@@ -7,6 +7,7 @@ import com.sujeong.market.meta.MetaController;
 import com.sujeong.market.post.PostCardMapper;
 import com.sujeong.market.post.PostLikeRepository;
 import com.sujeong.market.post.PostRepository;
+import com.sujeong.market.trade.TransactionService;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,15 +39,17 @@ public class UserController {
     private final PostLikeRepository likeRepository;
     private final ReverifyPolicy reverifyPolicy;
     private final FreeTimeRepository freeTimeRepository;
+    private final TransactionService transactionService;
 
     public UserController(UserRepository userRepository, PostRepository postRepository,
                           PostLikeRepository likeRepository, ReverifyPolicy reverifyPolicy,
-                          FreeTimeRepository freeTimeRepository) {
+                          FreeTimeRepository freeTimeRepository, TransactionService transactionService) {
         this.userRepository = userRepository;
         this.postRepository = postRepository;
         this.likeRepository = likeRepository;
         this.reverifyPolicy = reverifyPolicy;
         this.freeTimeRepository = freeTimeRepository;
+        this.transactionService = transactionService;
     }
 
     // 바뀐 필드만 보냄. 안 보낸(null) 필드는 그대로 둠. profileImageUrl·bio는 ""를 보내면 지워짐.
@@ -185,11 +188,12 @@ public class UserController {
 
         long myPosts = postRepository.findAll().stream()
                 .filter(p -> user.getId().equals(p.getAuthorId())).count();
+        Map<String, Long> trade = transactionService.counts(user.getId());
         Map<String, Object> counts = new LinkedHashMap<>();
         counts.put("myPosts", myPosts);
-        counts.put("sold", 0);          // TODO: 거래 기능 만들 때 실제 값으로
-        counts.put("rentManage", 0);    // TODO: 거래 기능 만들 때 실제 값으로
-        counts.put("purchases", 0);     // TODO: 거래 기능 만들 때 실제 값으로
+        counts.put("sold", trade.get("sold"));
+        counts.put("rentManage", trade.get("rentManage"));
+        counts.put("purchases", trade.get("purchases"));
         counts.put("likes", likeRepository.findByUserIdOrderByCreatedAtDescIdDesc(user.getId()).size());
         data.put("counts", counts);
 

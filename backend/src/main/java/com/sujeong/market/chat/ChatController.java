@@ -7,6 +7,8 @@ import com.sujeong.market.meta.MetaController;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostCardMapper;
 import com.sujeong.market.post.PostRepository;
+import com.sujeong.market.trade.Transaction;
+import com.sujeong.market.trade.TransactionRepository;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,6 +25,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -38,17 +43,27 @@ import java.util.Set;
 @RequestMapping("/api/chat-rooms")
 public class ChatController {
 
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
     private final ChatRoomRepository roomRepository;
     private final ChatMessageRepository messageRepository;
     private final PostRepository postRepository;
     private final UserRepository userRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final TransactionRepository transactionRepository;
+    private final ChatMessageMapper mapper;
 
     public ChatController(ChatRoomRepository roomRepository, ChatMessageRepository messageRepository,
-                          PostRepository postRepository, UserRepository userRepository) {
+                          PostRepository postRepository, UserRepository userRepository,
+                          AppointmentRepository appointmentRepository,
+                          TransactionRepository transactionRepository, ChatMessageMapper mapper) {
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
         this.postRepository = postRepository;
         this.userRepository = userRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.transactionRepository = transactionRepository;
+        this.mapper = mapper;
     }
 
     public record CreateRequest(Long postId) {}
@@ -59,7 +74,7 @@ public class ChatController {
     @Transactional
     public ApiResponse<Map<String, Object>> create(@RequestBody CreateRequest req, HttpServletRequest request) {
         User me = currentUser(request);
-        checkCanChat(me);
+        ChatService.checkCanChat(me);
         if (req == null || req.postId() == null) throw bad("postId가 필요해요.");
 
         Post post = postRepository.findById(req.postId())
@@ -78,12 +93,20 @@ public class ChatController {
             throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE", "마감된 글이에요.");
         }
         User author = userRepository.findById(post.getAuthorId()).orElse(null);
-        if (!canTalkTo(author)) {
+        if (!ChatService.canTalkTo(author)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "CHAT_DISABLED", "대화할 수 없는 상대예요.");
         }
 
         ChatRoom room = roomRepository.save(new ChatRoom(post.getId(), post.getAuthorId(), me.getId()));
         post.setChatCount(post.getChatCount() + 1);
+        // 온라인 상품(나눔 제외)은 채팅방이 생길 때 거래도 같이 생성 (명세)
+        if (post.isOnline() && !isGiveaway(post)) {
+            boolean offer = "OFFER".equals(post.getDirection());
+            transactionRepository.save(new Transaction(post.getId(), room.getId(),
+                    offer ? room.getOwnerId() : room.getPartnerId(),
+                    offer ? room.getPartnerId() : room.getOwnerId(),
+                    AppointmentService.kindOf(post)));
+        }
         return ApiResponse.ok(Map.of("chatRoomId", room.getId()));
     }
 
@@ -109,7 +132,6 @@ public class ChatController {
         int to = Math.min(offset + size, total);
         List<ChatRoom> page = rooms.subList(from, to);
 
-        // 글·상대 정보를 한 번에 불러옴
         Set<Long> postIds = new HashSet<>();
         Set<Long> userIds = new HashSet<>();
         for (ChatRoom r : page) {
@@ -152,7 +174,12 @@ public class ChatController {
             item.put("lastMessageAt", PostCardMapper.iso(r.getLastMessageAt()));
             item.put("unreadCount", messageRepository.countByChatRoomIdAndIdGreaterThanAndSenderIdNot(
                     r.getId(), r.lastReadIdOf(me), me));
-            item.put("appointment", null);   // TODO: 약속 기능 만들 때
+
+            // 확정된 약속 (오늘 이후인 것만)
+            Appointment confirmed = appointmentRepository.findByChatRoomIdOrderByIdDesc(r.getId()).stream()
+                    .filter(a -> "ACCEPTED".equals(a.getStatus()))
+                    .findFirst().orElse(null);
+            item.put("appointment", confirmed != null && dDay(confirmed) >= 0 ? summary(confirmed) : null);
             items.add(item);
         }
 
@@ -170,6 +197,12 @@ public class ChatController {
         ChatRoom room = findMyRoom(id, me);
         Post post = postRepository.findById(room.getPostId()).orElse(null);
         User partner = userRepository.findById(room.partnerOf(me)).orElse(null);
+
+        // 진행 중인 약속(제안됨·확정), 취소되지 않은 거래
+        Appointment current = appointmentRepository.findByChatRoomIdOrderByIdDesc(room.getId()).stream()
+                .filter(Appointment::isActive).findFirst().orElse(null);
+        Transaction tx = transactionRepository.findByChatRoomIdOrderByIdDesc(room.getId()).stream()
+                .filter(t -> !"CANCELED".equals(t.getStatus())).findFirst().orElse(null);
 
         Map<String, Object> postMap = null;
         if (post != null) {
@@ -189,7 +222,9 @@ public class ChatController {
             partnerMap = new LinkedHashMap<>();
             partnerMap.put("nickname", partner.getNickname());
             partnerMap.put("departmentBadge", departmentBadge(partner));
-            partnerMap.put("admissionLabel", null);   // TODO: 약속 확정 후 "25학번"
+            // 약속 확정(거래 생성) 후 "25학번", 온라인 상품은 공개 안 함
+            boolean reveal = tx != null && post != null && !post.isOnline();
+            partnerMap.put("admissionLabel", reveal ? admissionLabel(partner) : null);
             partnerMap.put("status", partnerStatus(partner));
         }
 
@@ -198,15 +233,25 @@ public class ChatController {
         boolean iAmOwner = room.isOwner(me);
         String myRole = (offer == iAmOwner) ? "SELLER" : "BUYER";
 
+        Map<String, Object> txMap = null;
+        if (tx != null) {
+            txMap = new LinkedHashMap<>();
+            txMap.put("id", tx.getId());
+            txMap.put("status", tx.getStatus());
+            txMap.put("sellerCompleted", tx.isSellerCompleted());
+            txMap.put("partnerCompleted", tx.isPartnerCompleted());
+            txMap.put("dueDate", tx.getDueDate() == null ? null : tx.getDueDate().toString());
+        }
+
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("post", postMap);
         data.put("partner", partnerMap);
         data.put("myRole", myRole);
-        data.put("appointment", null);     // TODO: 약속 기능 만들 때
-        data.put("transaction", null);     // TODO: 거래 기능 만들 때
-        data.put("transactionId", null);   // TODO: 거래 기능 만들 때
+        data.put("appointment", ChatMessageMapper.toAppointment(current));
+        data.put("transaction", txMap);
+        data.put("transactionId", tx == null ? null : tx.getId());
         data.put("applicantCount", post != null && isGiveaway(post) ? roomRepository.countByPostId(post.getId()) : 0);
-        data.put("canSend", canTalkTo(partner));
+        data.put("canSend", ChatService.canTalkTo(partner));
         return ApiResponse.ok(data);
     }
 
@@ -226,13 +271,11 @@ public class ChatController {
         List<ChatMessage> desc = (before == null)
                 ? messageRepository.findByChatRoomIdOrderByIdDesc(id, PageRequest.of(0, size))
                 : messageRepository.findByChatRoomIdAndIdLessThanOrderByIdDesc(id, before, PageRequest.of(0, size));
+        List<ChatMessage> asc = new ArrayList<>(desc);
+        java.util.Collections.reverse(asc);
 
-        List<Map<String, Object>> items = new ArrayList<>();
-        for (int i = desc.size() - 1; i >= 0; i--) {
-            items.add(toMessage(desc.get(i)));
-        }
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("items", items);
+        data.put("items", mapper.toMessages(asc));
         return ApiResponse.ok(data);
     }
 
@@ -245,7 +288,6 @@ public class ChatController {
         if (req == null || req.lastMessageId() == null) throw bad("lastMessageId가 필요해요.");
         ChatRoom room = findMyRoom(id, me);
 
-        // 방에 실제로 있는 마지막 메시지보다 앞으로 갈 수는 없음
         long latest = messageRepository.findTopByChatRoomIdOrderByIdDesc(id).map(ChatMessage::getId).orElse(0L);
         room.markRead(me, Math.min(req.lastMessageId(), latest));
         return ApiResponse.ok(null);
@@ -262,19 +304,6 @@ public class ChatController {
     }
 
     // ================= 도우미 =================
-    // WebSocket에서도 같은 모양을 쓰려고 public으로 둠
-    public static Map<String, Object> toMessage(ChatMessage m) {
-        Map<String, Object> msg = new LinkedHashMap<>();
-        msg.put("id", m.getId());
-        msg.put("chatRoomId", m.getChatRoomId());
-        msg.put("senderId", m.getSenderId());
-        msg.put("kind", m.getKind());
-        msg.put("content", m.getContent());
-        msg.put("appointment", null);   // TODO: 약속 카드 만들 때
-        msg.put("sentAt", PostCardMapper.iso(m.getCreatedAt()));
-        return msg;
-    }
-
     // 채팅 목록에 보여줄 마지막 메시지 한 줄
     private static String preview(ChatMessage m) {
         return switch (m.getKind()) {
@@ -283,6 +312,27 @@ public class ChatController {
             case "EXCHANGE_PROPOSAL" -> "교환 제안";
             default -> m.getContent();
         };
+    }
+
+    private static long dDay(Appointment a) {
+        return ChronoUnit.DAYS.between(LocalDate.now(SEOUL), a.getDate());
+    }
+
+    // 채팅 목록용 약속 요약 {date, time, place, dDay}
+    private static Map<String, Object> summary(Appointment a) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("date", a.getDate().toString());
+        m.put("time", a.getTime());
+        m.put("place", ChatMessageMapper.place(a.getPlaceId()));
+        m.put("dDay", dDay(a));
+        return m;
+    }
+
+    // 학번 앞 4자리 연도 → "25학번"
+    private static String admissionLabel(User u) {
+        String sid = u.getStudentId();
+        if (sid == null || sid.length() < 4) return null;
+        return sid.substring(2, 4) + "학번";
     }
 
     private static boolean isGiveaway(Post p) {
@@ -297,27 +347,10 @@ public class ChatController {
         return "ACTIVE";
     }
 
-    // 상대가 탈퇴·졸업·정지면 대화 불가
-    private static boolean canTalkTo(User u) {
-        if (u == null) return false;
-        String s = u.getVerifyStatus();
-        return !"WITHDRAWN".equals(s) && !"GRADUATED".equals(s) && !"SUSPENDED".equals(s);
-    }
-
     private static String departmentBadge(User u) {
         String first = u.getDepartments().split(",")[0];
         String name = MetaController.departmentName(first);
         return name != null ? name : first;
-    }
-
-    // 채팅 제한 계정 (글쓰기와 같은 코드)
-    private static void checkCanChat(User me) {
-        switch (me.getVerifyStatus()) {
-            case "SUSPENDED" -> throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_SUSPENDED", "이용이 정지된 계정이에요.");
-            case "GRADUATED" -> throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_GRADUATED", "졸업한 계정은 채팅할 수 없어요.");
-            case "UNVERIFIED" -> throw new ApiException(HttpStatus.FORBIDDEN, "REVERIFY_REQUIRED", "재인증 후 이용할 수 있어요.");
-            default -> { }
-        }
     }
 
     private ChatRoom findMyRoom(Long id, Long me) {
