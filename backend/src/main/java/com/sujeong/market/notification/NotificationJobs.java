@@ -1,8 +1,13 @@
 package com.sujeong.market.notification;
 
 import com.sujeong.market.auth.ReverifyPolicy;
+import com.sujeong.market.chat.Appointment;
+import com.sujeong.market.chat.AppointmentRepository;
+import com.sujeong.market.chat.ChatRoom;
+import com.sujeong.market.chat.ChatRoomRepository;
 import com.sujeong.market.freetime.FreeTime;
 import com.sujeong.market.freetime.FreeTimeRepository;
+import com.sujeong.market.meta.MetaController;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostRepository;
 import com.sujeong.market.trade.Transaction;
@@ -19,6 +24,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -26,9 +33,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-// 날짜에 맞춰 보내는 알림: 반납일(RETURN_DUE), 새 학기 시간표(SEMESTER_TIMETABLE), 재인증(REVERIFY)
-// 매일 오전 9시 + 서버 켤 때 한 번. 같은 날·같은 달에 같은 알림은 다시 보내지 않음
-// (알림 저장은 NotificationService.notify가 각각 트랜잭션으로 처리)
+// 시간에 맞춰 보내는 알림 (문구는 개발 전달 문서 '알림 목록' 기준)
+// - 약속 1시간 전: 5분마다 확인
+// - 반납일 하루 전·반납일 지남, 새 학기 시간표, 재인증(시작·마감 7일 전·전날·이용 제한): 매일 오전 9시 + 서버 켤 때
+// 같은 알림은 다시 보내지 않음. 알림 저장은 NotificationService.notify가 각각 트랜잭션으로 처리
 @Configuration
 @EnableScheduling
 public class NotificationJobs {
@@ -39,6 +47,8 @@ public class NotificationJobs {
     private final NotificationService notificationService;
     private final NotificationRepository notificationRepository;
     private final TransactionRepository txRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final ChatRoomRepository roomRepository;
     private final PostRepository postRepository;
     private final UserRepository userRepository;
     private final FreeTimeRepository freeTimeRepository;
@@ -46,13 +56,16 @@ public class NotificationJobs {
     private final List<LocalDate> semesterStarts;
 
     public NotificationJobs(NotificationService notificationService, NotificationRepository notificationRepository,
-                            TransactionRepository txRepository, PostRepository postRepository,
+                            TransactionRepository txRepository, AppointmentRepository appointmentRepository,
+                            ChatRoomRepository roomRepository, PostRepository postRepository,
                             UserRepository userRepository, FreeTimeRepository freeTimeRepository,
                             ReverifyPolicy reverifyPolicy,
                             @Value("${notification.semester-starts:2027-03-02,2027-09-01}") String semesterStarts) {
         this.notificationService = notificationService;
         this.notificationRepository = notificationRepository;
         this.txRepository = txRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.roomRepository = roomRepository;
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.freeTimeRepository = freeTimeRepository;
@@ -67,6 +80,7 @@ public class NotificationJobs {
     @EventListener(ApplicationReadyEvent.class)
     public void onStart() {
         runDaily();
+        runEveryFiveMinutes();
     }
 
     @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Seoul")
@@ -81,51 +95,123 @@ public class NotificationJobs {
         }
     }
 
-    // 빌린 사람에게: 반납일 하루 전, 반납일 당일
+    @Scheduled(cron = "0 */5 * * * *", zone = "Asia/Seoul")
+    public void runEveryFiveMinutes() {
+        try {
+            appointmentSoon(LocalDateTime.now(SEOUL));
+        } catch (Exception e) {
+            log.warn("약속 알림 보내기 실패: {}", e.getMessage());
+        }
+    }
+
+    // ================= 약속 1시간 전 (양쪽) =================
+    // "1시간 뒤 {상대 닉네임}님과 약속이 있어요 / {장소}"
+    public void appointmentSoon(LocalDateTime now) {
+        for (Appointment a : appointmentRepository.findByStatusAndDate("ACCEPTED", now.toLocalDate())) {
+            LocalDateTime at = a.getDate().atTime(LocalTime.parse(a.getTime()));
+            if (!at.isAfter(now) || at.isAfter(now.plusHours(1))) continue;
+            ChatRoom room = roomRepository.findById(a.getChatRoomId()).orElse(null);
+            if (room == null) continue;
+            String place = MetaController.placeName(a.getPlaceId());
+            for (Long userId : List.of(room.getOwnerId(), room.getPartnerId())) {
+                String other = userRepository.findById(room.partnerOf(userId)).map(User::getNickname).orElse("상대");
+                String title = "1시간 뒤 " + other + "님과 약속이 있어요";
+                if (notificationRepository.existsByUserIdAndTitleAndTargetIdAndCreatedAtAfter(
+                        userId, title, room.getId(), now.minusHours(2))) continue;
+                notificationService.notify(userId, "APPOINTMENT", title, place, "CHAT_ROOM", room.getId());
+            }
+        }
+    }
+
+    // ================= 반납일 =================
+    // 하루 전: 빌린 사람에게 "빌린 "{물건}" 반납일이 내일이에요 / {반납일} · {장소}"
+    // 다음 날까지 반납 확인 없음: 양쪽에게 ""{물건}" 반납일이 지났어요 / 반납 후 [반납 확인]을 눌러 주세요"
     public void returnDue(LocalDate today) {
         for (Transaction tx : txRepository.findByStatus("RENTING")) {
             if (tx.getDueDate() == null) continue;
             long days = ChronoUnit.DAYS.between(today, tx.getDueDate());
-            if (days != 0 && days != 1) continue;
-            if (notificationRepository.existsByUserIdAndTypeAndTargetIdAndCreatedAtAfter(
-                    tx.getPartnerId(), "RETURN_DUE", tx.getId(), today.atStartOfDay())) continue;
+            if (days != 1 && days != -1) continue;
 
             Post post = postRepository.findById(tx.getPostId()).orElse(null);
             String name = NotificationService.quote(post == null ? "대여" : post.getTitle());
-            String title = days == 1 ? name + " 반납일이 내일이에요" : name + " 오늘 반납해야 해요";
-            notificationService.notify(tx.getPartnerId(), "RETURN_DUE", title,
-                    "반납 예정일 " + tx.getDueDate(), "TRANSACTION", tx.getId());
+            String targetType = tx.getChatRoomId() != null ? "CHAT_ROOM" : "TRANSACTION";
+            Long targetId = tx.getChatRoomId() != null ? tx.getChatRoomId() : tx.getId();
+
+            if (days == 1) {
+                String place = placeOf(tx, post);
+                String content = NotificationService.day(tx.getDueDate()) + (place == null ? "" : " · " + place);
+                send(tx.getPartnerId(), "RETURN_DUE", "빌린 " + name + " 반납일이 내일이에요", content,
+                        targetType, targetId, today);
+            } else {
+                for (Long userId : List.of(tx.getSellerId(), tx.getPartnerId())) {
+                    send(userId, "RETURN_DUE", name + " 반납일이 지났어요", "반납 후 [반납 확인]을 눌러 주세요",
+                            targetType, targetId, today);
+                }
+            }
         }
     }
 
-    // 개강 7일 전, 공강을 등록한 사람에게 (설정에서 끌 수 없음)
+    // ================= 새 학기 시간표 (개강 7일 전, 공강 등록한 사람, 끌 수 없음) =================
     public void semesterTimetable(LocalDate today) {
         if (semesterStarts.stream().noneMatch(start -> start.minusDays(7).equals(today))) return;
         Set<Long> userIds = new LinkedHashSet<>();
         for (FreeTime f : freeTimeRepository.findAll()) userIds.add(f.getUserId());
         for (Long userId : userIds) {
-            if (notificationRepository.existsByUserIdAndTypeAndCreatedAtAfter(
-                    userId, "SEMESTER_TIMETABLE", today.atStartOfDay())) continue;
-            notificationService.notify(userId, "SEMESTER_TIMETABLE", "새 학기 시간표를 등록해 주세요",
-                    "공강을 새로 맞춰 두면 약속 잡기가 편해요", "TIMETABLE", null);
+            send(userId, "SEMESTER_TIMETABLE", "새 학기 시간표로 공강 시간을 바꿔 주세요",
+                    "바뀐 시간표를 올리면 다시 읽어 드려요", "TIMETABLE", null, today);
         }
     }
 
-    // 재인증 기간인 사람에게 그 달에 한 번 (설정에서 끌 수 없음)
+    // ================= 재인증 (끌 수 없음) =================
+    // 기간 시작(그 달에 한 번) / 마감 7일 전·전날 / 기간이 지나 이용 제한(다음 날)
     public void reverify(LocalDate today) {
-        LocalDate monthStart = today.withDayOfMonth(1);
+        LocalDate yesterday = today.minusDays(1);
         for (User u : userRepository.findAll()) {
             String s = u.getVerifyStatus();
-            if (!"NORMAL".equals(s) && !"REVERIFY_REQUIRED".equals(s)) continue;
-            if (!reverifyPolicy.isPeriod(u, today)) continue;
-            if (u.getReverifiedAt() != null && !u.getReverifiedAt().toLocalDate().isBefore(monthStart)) continue;
-            if (notificationRepository.existsByUserIdAndTypeAndCreatedAtAfter(
-                    u.getId(), "REVERIFY", monthStart.atStartOfDay())) continue;
+            if (!"NORMAL".equals(s) && !"REVERIFY_REQUIRED".equals(s) && !"UNVERIFIED".equals(s)) continue;
 
-            LocalDate due = reverifyPolicy.dueDate(u, today);
-            notificationService.notify(u.getId(), "REVERIFY", "재학생 재인증 기간이에요",
-                    due.getMonthValue() + "월 " + due.getDayOfMonth() + "일까지 학교 메일로 재인증해 주세요",
-                    "REVERIFY", null);
+            if (reverifyPolicy.isPeriod(u, today)) {
+                if (reverifiedSince(u, today.withDayOfMonth(1))) continue;
+                LocalDate due = reverifyPolicy.dueDate(u, today);
+                String startTitle = "재인증 기간이 시작됐어요";
+                if (!notificationRepository.existsByUserIdAndTitleAndCreatedAtAfter(
+                        u.getId(), startTitle, today.withDayOfMonth(1).atStartOfDay())) {
+                    notificationService.notify(u.getId(), "REVERIFY", startTitle,
+                            NotificationService.day(due) + "까지 학교 메일을 다시 인증해 주세요", "REVERIFY", null);
+                }
+                long left = ChronoUnit.DAYS.between(today, due);
+                if (left == 7 || left == 1) {
+                    send(u.getId(), "REVERIFY", "재인증 마감이 " + left + "일 남았어요",
+                            "기간이 지나면 글쓰기·채팅·거래가 제한돼요", "REVERIFY", null, today);
+                }
+            } else if (reverifyPolicy.isPeriod(u, yesterday) && !reverifiedSince(u, yesterday.withDayOfMonth(1))) {
+                send(u.getId(), "REVERIFY", "재인증 기간이 지나 이용이 제한됐어요",
+                        "재인증하면 바로 다시 쓸 수 있어요", "REVERIFY", null, today);
+            }
         }
+    }
+
+    // ================= 도우미 =================
+    // 오늘 같은 제목의 알림을 안 보냈을 때만 보냄
+    private void send(Long userId, String type, String title, String content, String targetType, Long targetId,
+                      LocalDate today) {
+        if (notificationRepository.existsByUserIdAndTitleAndCreatedAtAfter(userId, title, today.atStartOfDay())) return;
+        notificationService.notify(userId, type, title, content, targetType, targetId);
+    }
+
+    private static boolean reverifiedSince(User u, LocalDate from) {
+        return u.getReverifiedAt() != null && !u.getReverifiedAt().toLocalDate().isBefore(from);
+    }
+
+    // 반납 장소: 그 방의 확정된 약속 장소, 없으면 글의 거래 장소
+    private String placeOf(Transaction tx, Post post) {
+        if (tx.getChatRoomId() != null) {
+            for (Appointment a : appointmentRepository.findByChatRoomIdOrderByIdDesc(tx.getChatRoomId())) {
+                if ("ACCEPTED".equals(a.getStatus()) && a.getPlaceId() != null) {
+                    return MetaController.placeName(a.getPlaceId());
+                }
+            }
+        }
+        return post == null || post.getPlaceId() == null ? null : MetaController.placeName(post.getPlaceId());
     }
 }

@@ -1,6 +1,7 @@
 package com.sujeong.market.review;
 
 import com.sujeong.market.common.ApiException;
+import com.sujeong.market.notification.NotificationService;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostCardMapper;
 import com.sujeong.market.post.PostRepository;
@@ -24,20 +25,23 @@ import java.util.Set;
 @Service
 public class ReviewService {
 
-    private static final int MAX_COMMENT = 500;
+    private static final int MAX_COMMENT = 1000;
     private static final List<String> DONE_STATUSES = List.of("COMPLETED", "RETURNED");
 
     private final ReviewRepository reviewRepository;
     private final TransactionRepository txRepository;
     private final UserRepository userRepository;
     private final PostRepository postRepository;
+    private final NotificationService notificationService;
 
     public ReviewService(ReviewRepository reviewRepository, TransactionRepository txRepository,
-                         UserRepository userRepository, PostRepository postRepository) {
+                         UserRepository userRepository, PostRepository postRepository,
+                         NotificationService notificationService) {
         this.reviewRepository = reviewRepository;
         this.txRepository = txRepository;
         this.userRepository = userRepository;
         this.postRepository = postRepository;
+        this.notificationService = notificationService;
     }
 
     // ================= 후기 쓰기 =================
@@ -62,13 +66,20 @@ public class ReviewService {
             }
         }
         String text = comment == null || comment.isBlank() ? null : comment.trim();
-        if (text != null && text.length() > MAX_COMMENT) throw bad("후기는 500자까지 쓸 수 있어요.");
+        if (text != null && text.length() > MAX_COMMENT) throw bad("한마디는 1000자까지 쓸 수 있어요.");
 
         if (reviewRepository.existsByTransactionIdAndAuthorId(txId, userId)) {
             throw new ApiException(HttpStatus.CONFLICT, "ALREADY_EXISTS", "이미 후기를 썼어요.");
         }
         Long targetId = tx.getSellerId().equals(userId) ? tx.getPartnerId() : tx.getSellerId();
         Review r = reviewRepository.save(new Review(txId, userId, targetId, rating, points, text));
+
+        // 받은 사람에게: "○○님이 후기를 남겼어요 / 후기 키워드" (누르면 받은 후기, targetId 없음)
+        String nickname = userRepository.findById(userId).map(User::getNickname).orElse("상대");
+        List<String> labels = new ArrayList<>();
+        for (String p : points) labels.add(ReviewPoints.LABELS.get(p));
+        notificationService.notify(targetId, "STATUS", nickname + "님이 후기를 남겼어요",
+                labels.isEmpty() ? null : String.join(", ", labels), "REVIEW", null);
         return Map.of("reviewId", r.getId());
     }
 

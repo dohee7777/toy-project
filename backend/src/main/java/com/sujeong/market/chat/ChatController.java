@@ -4,6 +4,7 @@ import com.sujeong.market.auth.AuthInterceptor;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
 import com.sujeong.market.meta.MetaController;
+import com.sujeong.market.notification.NotificationService;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostCardMapper;
 import com.sujeong.market.post.PostRepository;
@@ -54,12 +55,13 @@ public class ChatController {
     private final TransactionRepository transactionRepository;
     private final ChatMessageMapper mapper;
     private final ReviewRepository reviewRepository;
+    private final NotificationService notificationService;
 
     public ChatController(ChatRoomRepository roomRepository, ChatMessageRepository messageRepository,
                           PostRepository postRepository, UserRepository userRepository,
                           AppointmentRepository appointmentRepository,
                           TransactionRepository transactionRepository, ChatMessageMapper mapper,
-                          ReviewRepository reviewRepository) {
+                          ReviewRepository reviewRepository, NotificationService notificationService) {
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
         this.postRepository = postRepository;
@@ -68,6 +70,7 @@ public class ChatController {
         this.transactionRepository = transactionRepository;
         this.mapper = mapper;
         this.reviewRepository = reviewRepository;
+        this.notificationService = notificationService;
     }
 
     public record CreateRequest(Long postId) {}
@@ -103,6 +106,12 @@ public class ChatController {
 
         ChatRoom room = roomRepository.save(new ChatRoom(post.getId(), post.getAuthorId(), me.getId()));
         post.setChatCount(post.getChatCount() + 1);
+        // 나눔 글에 새 채팅방 = 나눔 신청. 작성자에게 알림 (누르면 그 채팅방)
+        if (isGiveaway(post)) {
+            notificationService.notify(post.getAuthorId(), "STATUS",
+                    NotificationService.quote(post.getTitle()) + " 나눔 신청이 왔어요",
+                    "신청한 사람 " + roomRepository.countByPostId(post.getId()) + "명", "CHAT_ROOM", room.getId());
+        }
         // 온라인 상품(나눔 제외)은 채팅방이 생길 때 거래도 같이 생성 (명세)
         if (post.isOnline() && !isGiveaway(post)) {
             boolean offer = "OFFER".equals(post.getDirection());
