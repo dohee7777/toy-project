@@ -4,9 +4,24 @@ import type { PostCard } from "@/api/posts";
 import { postsApi } from "@/api/posts";
 import { useToast } from "@/components/ui";
 
-// 상세 화면에서 바꾼 값(찜·상태·끌올·삭제)을 목록 카드에도 바로 반영하기 위한 메모리 저장소
+// 상세 화면에서 바꾼 값(찜·상태·끌올·삭제·글 수정)을 목록 카드에도 바로 반영하기 위한 메모리 저장소
 // 목록을 다시 불러오지 않아도 홈·검색 카드가 같은 값을 보여 줌 (앱을 끄면 사라짐)
-export type PostPatch = Partial<Pick<PostCard, "isLiked" | "likeCount" | "status" | "bumpedAt">> & {
+export type PostPatch = Partial<
+  Pick<
+    PostCard,
+    | "isLiked"
+    | "likeCount"
+    | "status"
+    | "bumpedAt"
+    | "title"
+    | "price"
+    | "isGiveaway"
+    | "thumbnailUrl"
+    | "tags"
+    | "campus"
+    | "isOnline"
+  >
+> & {
   deleted?: boolean;
 };
 
@@ -19,6 +34,11 @@ export function patchPost(id: number, patch: PostPatch) {
   patches = next;
   listeners.forEach((l) => l());
 }
+
+// 글 수정(WR-03) 후 상세 화면으로 돌아오면 다시 불러오도록 표시
+const edited = new Set<number>();
+export const notifyPostEdited = (id: number) => edited.add(id);
+export const consumePostEdited = (id: number) => edited.delete(id);
 
 function subscribe(listener: () => void) {
   listeners.add(listener);

@@ -15,6 +15,8 @@ type Props = {
   variant?: ButtonVariant;
   size?: ButtonSize;
   disabled?: boolean;
+  // 꺼진 모양이지만 누를 수는 있음 (글쓰기 [등록하기]: 빈 칸이 있으면 눌렀을 때 빈 칸을 알려 줌)
+  looksDisabled?: boolean;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
 };
@@ -52,23 +54,25 @@ export function Button({
   variant = "primary",
   size = "L",
   disabled = false,
+  looksDisabled = false,
   fullWidth = false,
   style,
 }: Props) {
   const c = useColors();
+  const dim = disabled || looksDisabled;
 
   return (
     <Pressable
       role="button"
       accessibilityLabel={label}
-      aria-disabled={disabled}
+      aria-disabled={dim}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
         size === "L" ? styles.large : styles.small,
         fullWidth && styles.fullWidth,
-        { backgroundColor: bgColor(c, variant, pressed, disabled) },
+        { backgroundColor: bgColor(c, variant, pressed, dim) },
         style,
       ]}
     >
@@ -76,7 +80,7 @@ export function Button({
         numberOfLines={1}
         style={[
           size === "L" ? typography.button16Medium : typography.button14Medium,
-          { color: textColor(c, variant, disabled) },
+          { color: textColor(c, variant, dim) },
         ]}
       >
         {label}

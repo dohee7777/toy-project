@@ -78,7 +78,7 @@ export function SearchResultsScreen() {
   };
 
   const writeRequest = () =>
-    router.navigate({ pathname: "/write", params: { direction: "REQUEST", tags: q } });
+    router.push({ pathname: "/posts/write", params: { direction: "REQUEST", tags: q } });
 
   const header = (
     <View style={styles.sortRow}>

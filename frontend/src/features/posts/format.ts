@@ -83,7 +83,7 @@ export function monthDay(date: string) {
   return `${m}월 ${d}일`;
 }
 
-const isFreeRentalDetail = (d: PostDetail) => !!d.rent && d.rent.price === 0;
+const isFreeRentalDetail = (d: PostDetail) => d.direction === "OFFER" && !!d.rent && d.rent.price === 0;
 
 // 하단 가격: 판매가 / 나눔(판매가 0원) / 하루 n원·무료 대여 / 희망 n원. 아래 줄은 원가·판매가 0원
 export function detailPrice(d: PostDetail) {
@@ -93,11 +93,19 @@ export function detailPrice(d: PostDetail) {
   return { main, sub: null };
 }
 
+// 기간을 안 적은 구해요 글은 min·max·unit 이 null → 표시하지 않음
 export function rentDurationLabel(d: PostDetail) {
   if (!d.rent) return null;
-  const u = d.rent.durationUnit === "HOUR" ? "시간" : "일";
-  const { minDuration: min, maxDuration: max } = d.rent;
+  const { minDuration: min, maxDuration: max, durationUnit } = d.rent;
+  if (min == null || max == null || durationUnit == null) return null;
+  const u = durationUnit === "HOUR" ? "시간" : "일";
   return min === max ? `${min}${u}` : `${min}${u} ~ ${max}${u}`;
+}
+
+// 구해요 글의 희망 대여료 (상세 rent.desiredPrice). 없으면 null
+export function desiredRentLabel(d: PostDetail) {
+  if (d.direction !== "REQUEST" || d.rent?.desiredPrice == null) return null;
+  return d.rent.desiredPrice === 0 ? "무료 대여" : `하루 ${won(d.rent.desiredPrice)}`;
 }
 
 // 작성자가 고를 수 있는 상태 (명세 「상태 변경 규칙」, 대여 중·반납은 거래 완료·반납 확인으로만 바뀜)

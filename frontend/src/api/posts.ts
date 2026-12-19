@@ -1,4 +1,4 @@
-// 글 목록·검색, 카테고리, 알림 수, 글 상세·찜·상태 변경·끌올·삭제 API (노션 API 명세서 3·4장)
+// 글 목록·검색, 카테고리, 알림 수, 글 상세·찜·상태 변경·끌올·삭제, 글 등록·수정 API (노션 API 명세서 3·4장)
 // EXPO_PUBLIC_USE_MOCK=true 이면 서버 대신 src/api/mock/posts.ts 사용
 
 import type { Campus } from "./auth";
@@ -21,7 +21,8 @@ export type PostStatus =
   | "CLOSED";
 export type PostSort = "latest" | "price";
 
-export type RentPeriod = { min: number; max: number; unit: "DAY" | "HOUR" };
+export type DurationUnit = "DAY" | "HOUR";
+export type RentPeriod = { min: number; max: number; unit: DurationUnit };
 
 // 글 카드 (GET /posts 의 items)
 export type PostCard = {
@@ -81,12 +82,20 @@ export type PostDetail = {
   campus: Campus;
   isOnline: boolean;
   place: { id: number; name: string } | null;
-  condition: { note: string; book: BookCondition[] } | null;
+  condition: { note: string | null; book: BookCondition[] } | null;
   price: number | null;
   originalPrice: number | null;
   isGiveaway: boolean;
   wantedTags: string[];
-  rent: { price: number; minDuration: number; maxDuration: number; durationUnit: "DAY" | "HOUR" } | null;
+  // 대여가 있는 글만. 내놓아요는 price, 구해요는 desiredPrice(희망 대여료)
+  // 구해요 글에서 기간을 안 적으면 minDuration·maxDuration·durationUnit 이 null
+  rent: {
+    price?: number | null;
+    desiredPrice?: number | null;
+    minDuration: number | null;
+    maxDuration: number | null;
+    durationUnit: DurationUnit | null;
+  } | null;
   rentCount: number;
   neededDate?: string | null;
   status: PostStatus;
@@ -104,11 +113,61 @@ export type PostDetail = {
     status: PostStatus;
     dueDate?: string | null;
   } | null;
-  author: { id: number; nickname: string; departmentBadge: string; completedCount: number };
+  // 작성자 계정을 찾지 못하면 null (탈퇴 등)
+  author: { id: number; nickname: string; departmentBadge: string; completedCount: number } | null;
   isMine: boolean;
   // 내 글일 때만 옴
   bump?: { remainingToday: number; nextAvailableAt: string | null } | null;
 };
+
+// ---- 글 등록·수정 (POST /posts, PATCH /posts/{id}) ----
+
+export type PostCondition = { note?: string | null; book: BookCondition[] };
+export type RentInput = {
+  price?: number;
+  desiredPrice?: number | null;
+  minDuration?: number | null;
+  maxDuration?: number | null;
+  durationUnit?: DurationUnit | null;
+};
+
+export type CreatePostRequest = {
+  direction: Direction;
+  methods: Method[];
+  title: string;
+  description: string;
+  category: CategoryCode;
+  tags: string[];
+  imageUrls: string[];
+  campus: Campus;
+  isOnline: boolean;
+  placeId?: number | null;
+  condition?: PostCondition;
+  checkId?: string | null;
+  sell?: { price: number; originalPrice?: number | null };
+  exchange?: { wantedTags: string[] };
+  buy?: { desiredPrice?: number | null };
+  rent?: RentInput;
+  neededDate?: string | null;
+};
+
+// 바뀐 필드만 보냄. direction·methods 는 수정 불가
+export type UpdatePostRequest = Partial<Omit<CreatePostRequest, "direction" | "methods" | "checkId">>;
+
+export type CreatePostResult = { postId: number; linkedPostId: number | null };
+
+export type Place = { id: number; campus: Campus; name: string; description: string };
+
+// 🤖 추천 카테고리·태그 + 금지 품목 검사 (POST /posts/ai-suggest)
+export type AiSuggestion = {
+  checkId: string | null;
+  category: CategoryCode | null;
+  tags: string[];
+  prohibited: { isProhibited: boolean; item: string | null; type: string | null; reason: string | null } | null;
+};
+
+// 🤖 등록 후 매칭 (GET /posts/{id}/matches). 내놓아요 글은 notifiedCount 도 옴
+export type MatchResult = { notifiedCount?: number; items: PostCard[] };
 
 export type LikeResult = { isLiked: boolean; likeCount: number };
 export type BumpResult = { bumpedAt: string; remainingToday: number; nextAvailableAt: string | null };
@@ -123,6 +182,11 @@ export type PostsApi = {
   changeStatus(id: number, status: PostStatus): Promise<void>;
   bump(id: number): Promise<BumpResult>;
   deletePost(id: number): Promise<void>;
+  createPost(body: CreatePostRequest): Promise<CreatePostResult>;
+  updatePost(id: number, body: UpdatePostRequest): Promise<{ postId: number }>;
+  getPlaces(campus?: Campus): Promise<{ items: Place[] }>;
+  aiSuggest(body: { title: string; description: string }): Promise<AiSuggestion>;
+  getMatches(id: number): Promise<MatchResult>;
 };
 
 // 복수 값은 쉼표로 이어 보냄 (예: methods=SELL,RENT). 서버 형식이 다르면 여기만 바꾸면 됨
@@ -150,6 +214,11 @@ const realPostsApi: PostsApi = {
   changeStatus: (id, status) => api.patch(`/posts/${id}/status`, { status }),
   bump: (id) => api.post(`/posts/${id}/bump`),
   deletePost: (id) => api.delete(`/posts/${id}`),
+  createPost: (body) => api.post("/posts", body),
+  updatePost: (id, body) => api.patch(`/posts/${id}`, body),
+  getPlaces: (campus) => api.get("/meta/places", { campus }),
+  aiSuggest: (body) => api.post("/posts/ai-suggest", body),
+  getMatches: (id) => api.get(`/posts/${id}/matches`),
 };
 
 export const postsApi: PostsApi = USE_MOCK ? mockPostsApi : realPostsApi;
