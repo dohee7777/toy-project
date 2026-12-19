@@ -1,6 +1,7 @@
 package com.sujeong.market.chat;
 
 import com.sujeong.market.common.ApiException;
+import com.sujeong.market.notification.NotificationService;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostCardMapper;
 import com.sujeong.market.post.PostRepository;
@@ -36,11 +37,13 @@ public class ExchangeService {
     private final TransactionRepository transactionRepository;
     private final PostCardMapper cardMapper;
     private final ChatMessageMapper mapper;
+    private final NotificationService notificationService;
 
     public ExchangeService(ExchangeProposalRepository proposalRepository, ChatRoomRepository roomRepository,
                            ChatMessageRepository messageRepository, PostRepository postRepository,
                            UserRepository userRepository, TransactionRepository transactionRepository,
-                           PostCardMapper cardMapper, ChatMessageMapper mapper) {
+                           PostCardMapper cardMapper, ChatMessageMapper mapper,
+                           NotificationService notificationService) {
         this.proposalRepository = proposalRepository;
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
@@ -49,6 +52,7 @@ public class ExchangeService {
         this.transactionRepository = transactionRepository;
         this.cardMapper = cardMapper;
         this.mapper = mapper;
+        this.notificationService = notificationService;
     }
 
     public record Outgoing(List<Long> receivers, Map<String, Object> payload) {}
@@ -102,7 +106,7 @@ public class ExchangeService {
         if (hasOther && other.length() > MAX_OTHER_ITEM) throw bad("기타 물건은 100자까지 쓸 수 있어요.");
         String msg = message == null || message.isBlank() ? null : message.trim();
         if (msg != null && msg.length() > MAX_MESSAGE) throw bad("메시지는 1000자까지 보낼 수 있어요.");
-        if (offeredPostId != null) checkOffered(offeredPostId, userId, target.getId());
+        Post offered = offeredPostId == null ? null : checkOffered(offeredPostId, userId, target.getId());
 
         User author = userRepository.findById(target.getAuthorId()).orElse(null);
         if (!ChatService.canTalkTo(author)) {
@@ -127,6 +131,12 @@ public class ExchangeService {
         payload.put("message", mapper.toMessage(card));
         List<Outgoing> events = new ArrayList<>();
         events.add(new Outgoing(receivers(room, userId), payload));
+
+        // 글 작성자에게 교환 제안 알림 (누르면 채팅방)
+        notificationService.notify(target.getAuthorId(), "EXCHANGE",
+                NotificationService.quote(target.getTitle()) + " 글에 교환 제안이 왔어요",
+                "제안한 물건: " + (offered != null ? offered.getTitle() : other),
+                "CHAT_ROOM", room.getId());
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("proposalId", p.getId());
@@ -195,6 +205,12 @@ public class ExchangeService {
         events.add(new Outgoing(receivers(room, userId), update));
         events.add(system(room, userId, text));
 
+        // 제안한 사람에게 결과 알림
+        String postTitle = postRepository.findById(room.getPostId()).map(Post::getTitle).orElse(null);
+        notificationService.notify(room.getPartnerId(), "EXCHANGE",
+                "ACCEPT".equals(action) ? "교환 제안이 수락됐어요" : "교환 제안이 거절됐어요",
+                postTitle == null ? null : NotificationService.quote(postTitle), "CHAT_ROOM", room.getId());
+
         return new Result(Map.of("proposal", mapper.toProposal(p)), events);
     }
 
@@ -211,7 +227,7 @@ public class ExchangeService {
     }
 
     // 내가 내놓은 판매 중인 글만 제안 가능
-    private void checkOffered(Long offeredPostId, Long userId, Long targetId) {
+    private Post checkOffered(Long offeredPostId, Long userId, Long targetId) {
         Post offered = postRepository.findById(offeredPostId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "제안할 글을 찾을 수 없어요."));
         if (!offered.getAuthorId().equals(userId)) throw forbidden("내 글만 제안할 수 있어요.");
@@ -219,6 +235,7 @@ public class ExchangeService {
                 || !"ON_SALE".equals(offered.getStatus())) {
             throw conflict("판매 중인 내 글만 제안할 수 있어요.");
         }
+        return offered;
     }
 
     // 채팅방 만들기/열기 (채팅방 만들기 API와 같은 규칙)

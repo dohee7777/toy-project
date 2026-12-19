@@ -4,6 +4,7 @@ import com.sujeong.market.common.ApiException;
 import com.sujeong.market.freetime.FreeTime;
 import com.sujeong.market.freetime.FreeTimeRepository;
 import com.sujeong.market.meta.MetaController;
+import com.sujeong.market.notification.NotificationService;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostRepository;
 import com.sujeong.market.trade.TradePosts;
@@ -43,13 +44,14 @@ public class AppointmentService {
     private final ChatMessageMapper mapper;
     private final ExchangeProposalRepository proposalRepository;
     private final TradePosts tradePosts;
+    private final NotificationService notificationService;
 
     public AppointmentService(ChatRoomRepository roomRepository, ChatMessageRepository messageRepository,
                               AppointmentRepository appointmentRepository,
                               TransactionRepository transactionRepository, PostRepository postRepository,
                               UserRepository userRepository, FreeTimeRepository freeTimeRepository,
                               ChatMessageMapper mapper, ExchangeProposalRepository proposalRepository,
-                              TradePosts tradePosts) {
+                              TradePosts tradePosts, NotificationService notificationService) {
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
         this.appointmentRepository = appointmentRepository;
@@ -60,6 +62,7 @@ public class AppointmentService {
         this.mapper = mapper;
         this.proposalRepository = proposalRepository;
         this.tradePosts = tradePosts;
+        this.notificationService = notificationService;
     }
 
     // 실시간으로 보낼 것: 받을 사람 + 내용
@@ -122,6 +125,7 @@ public class AppointmentService {
         Appointment a = appointmentRepository.save(new Appointment(roomId, userId, d, time, placeId));
         List<Outgoing> events = new ArrayList<>();
         events.add(saveMessage(room, userId, "APPOINTMENT", null, a.getId()));
+        notifyPartner(room, userId, "님이 약속을 제안했어요", a);
         return new Result(Map.of("appointment", ChatMessageMapper.toAppointment(a)), events);
     }
 
@@ -168,6 +172,7 @@ public class AppointmentService {
 
                 events.add(update(room, a, userId));
                 events.add(saveMessage(room, null, "SYSTEM", "약속이 확정됐어요.", null));
+                notifyPartner(room, userId, "님이 약속을 수락했어요", a);
                 result = a;
             }
             case "CHANGE_REQUESTED" -> {
@@ -183,6 +188,7 @@ public class AppointmentService {
 
                 events.add(update(room, a, userId));
                 events.add(saveMessage(room, userId, "APPOINTMENT", null, next.getId()));
+                notifyPartner(room, userId, "님이 약속 변경을 요청했어요", next);
                 result = next;
             }
             case "CANCEL" -> {
@@ -199,6 +205,7 @@ public class AppointmentService {
 
                 events.add(update(room, a, userId));
                 events.add(saveMessage(room, null, "SYSTEM", "약속이 취소됐어요.", null));
+                notifyPartner(room, userId, "님이 약속을 취소했어요", a);
                 result = a;
             }
             default -> throw bad("action은 ACCEPT, CHANGE_REQUESTED, CANCEL 중 하나예요.");
@@ -208,6 +215,18 @@ public class AppointmentService {
     }
 
     // ================= 도우미 =================
+    // 상대에게 약속 알림: "○○님이 약속을 제안했어요" / 내용: '글 제목' · 12월 21일 14:30 · 장소
+    private void notifyPartner(ChatRoom room, Long actorId, String action, Appointment a) {
+        String nickname = userRepository.findById(actorId).map(User::getNickname).orElse("상대");
+        Post post = postRepository.findById(room.getPostId()).orElse(null);
+        String place = MetaController.placeName(a.getPlaceId());
+        String content = (post == null ? "" : NotificationService.quote(post.getTitle()) + " · ")
+                + a.getDate().getMonthValue() + "월 " + a.getDate().getDayOfMonth() + "일 " + a.getTime()
+                + (place == null ? "" : " · " + place);
+        notificationService.notify(room.partnerOf(actorId), "APPOINTMENT", nickname + action, content,
+                "CHAT_ROOM", room.getId());
+    }
+
     private Outgoing saveMessage(ChatRoom room, Long senderId, String kind, String content, Long appointmentId) {
         ChatMessage m = messageRepository.save(new ChatMessage(room.getId(), senderId, kind, content, appointmentId));
         room.touchLastMessage(m.getCreatedAt());
