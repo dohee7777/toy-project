@@ -6,6 +6,7 @@ import com.sujeong.market.chat.ChatMessageRepository;
 import com.sujeong.market.chat.ChatRoom;
 import com.sujeong.market.chat.ChatRoomRepository;
 import com.sujeong.market.common.ApiException;
+import com.sujeong.market.notification.NotificationService;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostCardMapper;
 import com.sujeong.market.post.PostRepository;
@@ -39,11 +40,12 @@ public class TransactionService {
     private final ChatMessageRepository messageRepository;
     private final ChatMessageMapper mapper;
     private final TradePosts tradePosts;
+    private final NotificationService notificationService;
 
     public TransactionService(TransactionRepository txRepository, PostRepository postRepository,
                               UserRepository userRepository, ChatRoomRepository roomRepository,
                               ChatMessageRepository messageRepository, ChatMessageMapper mapper,
-                              TradePosts tradePosts) {
+                              TradePosts tradePosts, NotificationService notificationService) {
         this.txRepository = txRepository;
         this.postRepository = postRepository;
         this.userRepository = userRepository;
@@ -51,6 +53,7 @@ public class TransactionService {
         this.messageRepository = messageRepository;
         this.mapper = mapper;
         this.tradePosts = tradePosts;
+        this.notificationService = notificationService;
     }
 
     public record Outgoing(List<Long> receivers, Map<String, Object> payload) {}
@@ -70,11 +73,15 @@ public class TransactionService {
 
         ChatRoom room = tx.getChatRoomId() == null ? null : roomRepository.findById(tx.getChatRoomId()).orElse(null);
         List<Outgoing> events = new ArrayList<>();
+        Post post = postRepository.findById(tx.getPostId()).orElse(null);
+        String name = NotificationService.quote(post == null ? "거래" : post.getTitle());
+        Long otherId = tx.getSellerId().equals(userId) ? tx.getPartnerId() : tx.getSellerId();
 
         if (!tx.bothCompleted()) {
             if (room != null) events.add(system(room, me.getNickname() + "님이 거래 완료를 눌렀어요."));
+            notificationService.notify(otherId, "STATUS", me.getNickname() + "님이 거래 완료를 눌렀어요",
+                    name + " 거래 완료를 눌러 주세요", "TRANSACTION", tx.getId());
         } else {
-            Post post = postRepository.findById(tx.getPostId()).orElse(null);
             boolean offer = post == null || "OFFER".equals(post.getDirection());
             if ("RENT".equals(tx.getKind())) {
                 tx.startRenting(dueDate(post));
@@ -93,6 +100,10 @@ public class TransactionService {
             user(tx.getSellerId()).increaseCompletedCount();
             user(tx.getPartnerId()).increaseCompletedCount();
             if (room != null) events.add(system(room, "거래가 완료됐어요."));
+            boolean renting = "RENTING".equals(tx.getStatus());
+            notificationService.notify(otherId, "STATUS",
+                    name + (renting ? " 대여가 시작됐어요" : " 거래가 완료됐어요"),
+                    renting ? "반납 예정일 " + tx.getDueDate() : null, "TRANSACTION", tx.getId());
         }
         return new Result(Map.of("transaction", toMap(tx)), events);
     }
@@ -114,6 +125,9 @@ public class TransactionService {
         List<Outgoing> events = new ArrayList<>();
         ChatRoom room = tx.getChatRoomId() == null ? null : roomRepository.findById(tx.getChatRoomId()).orElse(null);
         if (room != null) events.add(system(room, "반납이 확인됐어요."));
+        notificationService.notify(tx.getPartnerId(), "STATUS",
+                NotificationService.quote(post == null ? "대여" : post.getTitle()) + " 반납이 확인됐어요",
+                null, "TRANSACTION", tx.getId());
         return new Result(Map.of("transaction", toMap(tx)), events);
     }
 
@@ -140,6 +154,9 @@ public class TransactionService {
 
         List<Outgoing> events = new ArrayList<>();
         events.add(system(room, "나눔 받을 사람으로 선택됐어요."));
+        notificationService.notify(room.getPartnerId(), "STATUS",
+                NotificationService.quote(post.getTitle()) + " 나눔 받을 사람으로 선택됐어요",
+                "채팅방에서 약속을 잡아 보세요", "TRANSACTION", tx.getId());
         return new Result(Map.of("transactionId", tx.getId()), events);
     }
 
