@@ -19,11 +19,13 @@ type Props = {
   photos: LocalImage[];
   onAdd: () => void;
   onRemove: (index: number) => void;
-  onMakeCover: (index: number) => void;
+  // 없으면 대표 사진 없이 첨부만 (MY-07 문의하기 캡처 첨부)
+  onMakeCover?: (index: number) => void;
   error?: boolean;
 };
 
 export function PhotoRow({ photos, onAdd, onRemove, onMakeCover, error }: Props) {
+  const hasCover = !!onMakeCover;
   const c = useColors();
   const full = photos.length >= MAX_PHOTOS;
   return (
@@ -53,14 +55,16 @@ export function PhotoRow({ photos, onAdd, onRemove, onMakeCover, error }: Props)
         <View key={`${photo.uri}-${i}`} style={[styles.slot, { backgroundColor: c.bg.placeholder }]}>
           <Pressable
             role="button"
-            accessibilityLabel={i === 0 ? "대표 사진" : `${i + 1}번째 사진, 눌러서 대표로 설정`}
-            disabled={i === 0}
-            onPress={() => onMakeCover(i)}
+            accessibilityLabel={
+              !hasCover ? `${i + 1}번째 사진` : i === 0 ? "대표 사진" : `${i + 1}번째 사진, 눌러서 대표로 설정`
+            }
+            disabled={!hasCover || i === 0}
+            onPress={() => onMakeCover?.(i)}
             style={StyleSheet.absoluteFill}
           >
             <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={100} />
           </Pressable>
-          {i === 0 ? (
+          {hasCover && i === 0 ? (
             <View style={[styles.cover, { backgroundColor: c.bg.inverse }]}>
               <Text style={[typography.body410Medium, { color: c.text.onBrand }]}>대표</Text>
             </View>

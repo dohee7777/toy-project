@@ -623,3 +623,28 @@ export function mockExchangeCandidates(postId: number) {
     .sort((a, b) => sortTime(b) - sortTime(a))
     .map((p) => ({ ...p, recommended: p.tags.some((t) => wanted.has(t)) }));
 }
+
+// ---- 마이 (mock/my.ts 에서 사용) ----
+
+export const MOCK_MY_ID = MY_ID;
+
+// 작성자 글 (최신순). 마감 글 포함
+export function mockPostsOf(authorId: number) {
+  return posts.filter((p) => p.author.id === authorId).sort((a, b) => sortTime(b) - sortTime(a));
+}
+
+// 찜한 글 (목업은 찜한 순서를 따로 기억하지 않아서 최신 글 순)
+export function mockLikedPosts() {
+  return posts.filter((p) => p.isLiked).sort((a, b) => sortTime(b) - sortTime(a));
+}
+
+export function mockBumpInfo(p: PostCard) {
+  return { remainingToday: bumpsLeft, nextAvailableAt: nextBumpAt(p) };
+}
+
+export const mockBumpsLeft = () => bumpsLeft;
+
+// 프로필 수정 후 내 글 카드의 닉네임·학과 배지도 바뀌게
+export function mockUpdateMyAuthor(patch: { nickname?: string; departmentBadge?: string }) {
+  Object.assign(MY_AUTHOR, patch);
+}
