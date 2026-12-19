@@ -26,7 +26,7 @@ import { WHEEL_ITEM, WheelColumn } from "./WheelColumn";
 // CH-03 약속 잡기 (Figma 1:5215, 공강 미등록 1:5399, 날짜 선택 1:5428, 시간 선택 1:5557)
 // 한 시트 안에서 화면을 바꿈: 약속 잡기 → (날짜 칸) 달력 / (시간 칸) 시간 고르기 → 다시 약속 잡기
 // - 겹치는 공강 칩: 누르면 가장 가까운 그 요일·시작 시각으로 바로 채움
-// - 내 공강이 없으면 칩 대신 [공강 시간 등록하기] 카드 (TT-01은 fe/timetable 에서 연결)
+// - 내 공강이 없으면 칩 대신 [공강 시간 등록하기] 카드 → TT-01 공강 시간 등록(/timetable)
 // - 장소는 캠퍼스 안 목록에서만 (GET /chat-rooms/{id}/appointment-suggestions 의 places)
 // - [변경 요청]에서 열면 받은 약속 값으로 채우고 버튼은 [변경 요청 보내기]
 export type AppointmentDraft = { date: string; time: string; placeId: number };

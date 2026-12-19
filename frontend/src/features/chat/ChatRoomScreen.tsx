@@ -538,7 +538,10 @@ export function ChatRoomScreen({ id }: { id: number }) {
         }
         onClose={() => setSheet(null)}
         onSubmit={submitAppointment}
-        onRegisterFreeTime={() => toast.show("공강 시간 등록은 준비 중이에요")}
+        onRegisterFreeTime={() => {
+          setSheet(null);
+          router.push("/timetable");
+        }}
       />
     </KeyboardAvoidingView>
   );
