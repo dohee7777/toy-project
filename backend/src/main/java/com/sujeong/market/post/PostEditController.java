@@ -4,6 +4,7 @@ import com.sujeong.market.auth.AuthInterceptor;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -12,6 +13,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.sujeong.market.ai.AiService;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -31,10 +34,15 @@ public class PostEditController {
 
     private final PostRepository postRepository;
     private final PostLikeRepository likeRepository;
+    private final AiService aiService;
+    private final ApplicationEventPublisher events;
 
-    public PostEditController(PostRepository postRepository, PostLikeRepository likeRepository) {
+    public PostEditController(PostRepository postRepository, PostLikeRepository likeRepository,
+                              AiService aiService, ApplicationEventPublisher events) {
         this.postRepository = postRepository;
         this.likeRepository = likeRepository;
+        this.aiService = aiService;
+        this.events = events;
     }
 
     // 바뀐 필드만 보냄. 안 보낸(null) 필드는 그대로 둠. direction·methods는 수정 불가.
@@ -214,6 +222,10 @@ public class PostEditController {
         post.setRentMaxDuration(maxD);
         post.setRentDurationUnit(unit);
         if (req.neededDate() != null) post.setNeededDate(req.neededDate());
+        // 내용이 바뀌었으니 벡터는 지우고 다음에 다시 만듦
+        aiService.clearVectors(group.stream().map(Post::getId).toList());
+        // 수정이 끝나면 매칭 알림을 다시 계산 (이미 보낸 알림은 다시 안 보냄)
+        events.publishEvent(new PostSavedEvent(group.stream().map(Post::getId).toList()));
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("postId", post.getId());
@@ -233,6 +245,7 @@ public class PostEditController {
                     .ifPresent(other -> other.setLinkedPostId(null));
         }
         likeRepository.deleteByPostId(post.getId());   // 이 글의 찜 기록도 같이 삭제
+        aiService.clearVectors(List.of(post.getId()));    // 이 글의 벡터도 삭제
         postRepository.delete(post);
 
         Map<String, Object> data = new LinkedHashMap<>();

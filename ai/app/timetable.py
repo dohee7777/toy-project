@@ -1,6 +1,8 @@
 # 시간표 인식: POST /ai/timetable/parse
 # 요일은 MON~SAT만 사용 (SUN 없음). 수업 이름 필드는 name (프론트·백엔드와 같음)
+import logging
 import re
+import time
 from typing import Literal, Optional
 
 import httpx
@@ -10,6 +12,7 @@ from pydantic import BaseModel
 from app.common import GEMINI_API_KEY, GEMINI_MODEL, MOCK_MODE, AiError, ok
 
 router = APIRouter()
+logger = logging.getLogger("uvicorn.error")  # 서버 터미널에 출력
 
 DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT"]
 TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -71,10 +74,12 @@ def download_image(url: str) -> tuple[bytes, str]:
     try:
         res = httpx.get(url, timeout=10, follow_redirects=True)
         res.raise_for_status()
-    except httpx.HTTPError:
+    except httpx.HTTPError as exc:
+        logger.warning("[timetable] 이미지 다운로드 실패: %s: %s", type(exc).__name__, exc)
         raise AiError(400, "INVALID_INPUT", "이미지를 불러올 수 없습니다.")
     mime = res.headers.get("content-type", "").split(";")[0]
     if not mime.startswith("image/"):
+        logger.warning("[timetable] 이미지가 아님: content-type=%s", mime or "(없음)")
         raise AiError(400, "NOT_TIMETABLE", "시간표 이미지가 아닙니다.")
     return res.content, mime
 
@@ -84,6 +89,7 @@ def ask_gemini(image: bytes, mime: str) -> TimetableResult:
     from google.genai import types
 
     client = genai.Client(api_key=GEMINI_API_KEY)
+    start = time.monotonic()
     try:
         response = client.models.generate_content(
             model=GEMINI_MODEL,
@@ -93,9 +99,16 @@ def ask_gemini(image: bytes, mime: str) -> TimetableResult:
                 response_schema=TimetableResult,
             ),
         )
-        return TimetableResult.model_validate_json(response.text)
-    except Exception:
+        result = TimetableResult.model_validate_json(response.text)
+    except Exception as exc:
+        # 오류 이유(무료 사용량 초과, 키 문제, 모델 이름 오류 등)와 전체 내용을 터미널에 남김
+        logger.exception(
+            "[timetable] Gemini 오류 (모델 %s, %.1f초 경과): %s: %s",
+            GEMINI_MODEL, time.monotonic() - start, type(exc).__name__, exc,
+        )
         raise AiError(502, "AI_ERROR", "시간표를 읽는 중 오류가 났습니다.")
+    logger.info("[timetable] Gemini 응답 %.1f초", time.monotonic() - start)
+    return result
 
 
 @router.post("/ai/timetable/parse")
@@ -111,6 +124,11 @@ def parse_timetable(req: TimetableRequest):
     image, mime = download_image(req.imageUrl)
     result = ask_gemini(image, mime)
     classes = clean(result.classes)
-    if not result.isTimetable or not classes:
+    if not result.isTimetable:
+        logger.warning("[timetable] Gemini가 시간표가 아니라고 판단")
         raise AiError(400, "NOT_TIMETABLE", "시간표 이미지가 아닙니다.")
+    if not classes:
+        logger.warning("[timetable] 읽은 수업이 없음 (Gemini 원래 결과 %d개, 형식 오류로 모두 제외)", len(result.classes))
+        raise AiError(400, "NOT_TIMETABLE", "시간표 이미지가 아닙니다.")
+    logger.info("[timetable] 수업 %d개 인식", len(classes))
     return ok({"classes": classes})
