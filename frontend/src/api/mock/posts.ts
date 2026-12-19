@@ -61,7 +61,7 @@ type Seed = {
 
 // 위에서부터 최신 글
 const seeds: Seed[] = [
-  { title: "공학용 계산기", methods: ["SELL", "EXCHANGE"], price: 15000, original: 30000, category: "ELECTRONICS", tags: ["컴퓨터공학과", "공학수학"], note: "사용감 적음 · 기능 이상 없음", wanted: ["자료구조", "C언어 교재"], place: "도서관 앞", link: 2 },
+  { title: "공학용 계산기", methods: ["SELL", "EXCHANGE"], price: 15000, original: 30000, category: "ELECTRONICS", tags: ["컴퓨터공학과", "공학수학"], note: "사용감 적음 · 기능 이상 없음", wanted: ["자료구조", "C언어"], place: "도서관 앞", link: 2 },
   { title: "캘리그라피 펜 세트", methods: ["SELL"], price: 0, category: "LIVING", mine: true },
   { title: "공학용 계산기 빌려드려요", methods: ["RENT"], price: 1000, category: "ELECTRONICS", rent: [1, 7], status: "RENTING", tags: ["공학용계산기"], link: 0, due: "2026-12-10" },
   { title: "자료구조 교재 (OOO 교수님 수업)", methods: ["SELL", "EXCHANGE"], price: 12000, category: "BOOK", status: "RESERVED", campus: "UNJEONG", tags: ["자료구조", "전공책"], book: ["NO_NAME", "NO_DAMAGE"], wanted: ["C언어"] },
@@ -86,6 +86,9 @@ const seeds: Seed[] = [
   { title: "아이패드 펜슬 1세대", methods: ["SELL", "EXCHANGE"], price: 50000, category: "ELECTRONICS" },
   { title: "책상 스탠드", methods: ["SELL"], price: 7000, category: "LIVING", status: "RESERVED" },
   { title: "실험복 빌려요", direction: "REQUEST", methods: ["RENT"], price: 0, category: "CLOTHES", status: "RESERVED", rent: [1, 1] },
+  // 교환 제안(EX-01) 후보용 내 글 (뒤에 붙여서 위 글들의 id는 그대로)
+  { title: "자료구조 교재 (OOO 교수님)", methods: ["SELL"], price: 10000, category: "BOOK", tags: ["자료구조", "전공책"], book: ["NO_NOTES"], mine: true },
+  { title: "자취 의자", methods: ["SELL", "EXCHANGE"], price: 5000, category: "LIVING", tags: ["의자"], mine: true },
 ];
 
 const HOUR = 60 * 60 * 1000;
@@ -605,4 +608,16 @@ function toDetail(p: PostCard): PostDetail {
     isMine,
     bump: isMine ? { remainingToday: bumpsLeft, nextAvailableAt: nextBumpAt(p) } : null,
   };
+}
+
+// 교환 제안 후보 (GET /posts/{id}/exchange-candidates 목업, mock/exchange.ts 에서 사용)
+// 내 내놓아요 글 중 판매 중(ON_SALE)인 글만. 상대 글의 원하는 물건 태그와 겹치면 recommended
+export function mockExchangeCandidates(postId: number) {
+  const target = posts.find((p) => p.id === postId);
+  if (!target) throw new ApiError("NOT_FOUND", "글을 찾을 수 없어요.", 404);
+  const wanted = new Set(target.direction === "OFFER" ? (seeds[postId - 100]?.wanted ?? customDetails.get(postId)?.wantedTags ?? []) : []);
+  return posts
+    .filter((p) => p.author.id === MY_ID && p.direction === "OFFER" && p.status === "ON_SALE" && p.id !== postId)
+    .sort((a, b) => sortTime(b) - sortTime(a))
+    .map((p) => ({ ...p, recommended: p.tags.some((t) => wanted.has(t)) }));
 }

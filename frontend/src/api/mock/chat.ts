@@ -18,6 +18,7 @@ import type {
   ChatRole,
   ChatRoom,
   ChatRoomSummary,
+  ExchangeProposal,
   PartnerStatus,
   TransactionStatus,
 } from "../chat";
@@ -569,3 +570,25 @@ export const mockChatApi: ChatApi = {
     push(find(chatRoomId), { senderId: MY_ID, kind, content, appointment: null });
   },
 };
+
+// 교환 제안 보내기 목업 (POST /posts/{id}/exchange-proposals, mock/exchange.ts 에서 사용)
+// 서버처럼 채팅방을 만들거나 열고 교환 제안 카드 메시지를 보냄
+let nextProposalId = 60;
+export async function mockSendExchangeProposal(
+  postId: number,
+  offered: { offeredPost: ExchangeProposal["offeredPost"]; otherItem: string | null },
+) {
+  const { chatRoomId } = await mockChatApi.openRoom(postId);
+  const r = find(chatRoomId);
+  const pending = r.messages.some((m) => m.proposal?.status === "PENDING" && m.senderId === MY_ID);
+  if (pending) throw new ApiError("ALREADY_EXISTS", "이미 보낸 교환 제안이 있어요.", 409);
+  const proposalId = nextProposalId++;
+  push(r, {
+    senderId: MY_ID,
+    kind: "EXCHANGE_PROPOSAL",
+    content: null,
+    appointment: null,
+    proposal: { id: proposalId, ...offered, status: "PENDING" },
+  });
+  return { proposalId, chatRoomId };
+}

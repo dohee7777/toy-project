@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { chatApi } from "@/api/chat";
 import { ApiError } from "@/api/client";
+import { exchangeApi, type ExchangeProposalRequest } from "@/api/exchange";
 import { postsApi, type PostDetail, type PostStatus } from "@/api/posts";
 import BackIcon from "@/assets/icons/back.svg";
 import ChatIcon from "@/assets/icons/chat.svg";
@@ -24,6 +25,7 @@ import InfoIcon from "@/assets/icons/info.svg";
 import MoreIcon from "@/assets/icons/more.svg";
 import RightIcon from "@/assets/icons/right.svg";
 import { AppBar, Avatar, Badge, Button, Chip, Dialog, EmptyState, Spinner, useToast } from "@/components/ui";
+import { ExchangeSheet } from "@/features/exchange/ExchangeSheet";
 import { radius, space, typography } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
 
@@ -49,7 +51,8 @@ import { StatusSheet } from "./StatusSheet";
 // PO-01 글 상세 (Figma 1:1475 외 변형 7개, 더보기 1:2154, 하단 버튼 개발 메모 1:2471)
 // 한 화면에서 데이터로 나눔: 판매·교환 / 대여 / 나눔 / 대여 중인 판매 글 / 온라인 / 구해요 / 내 글 / 끝난 글
 // [채팅하기]·[나눔 신청하기]는 채팅방을 만들거나 열고(POST /chat-rooms) 채팅방으로 이동
-// 아직 없는 화면(교환 제안·상대 프로필)은 누르면 "준비 중" 안내
+// [교환 제안]은 EX-01 바텀시트 → 보내면 채팅방으로 이동
+// 아직 없는 화면(상대 프로필)은 누르면 "준비 중" 안내
 const BUMP_LIMIT = 5;
 // 사진 위에 떠 있는 막대라 iOS 기본 내비게이션 막대 높이(44)로 낮춤 (공통 AppBar는 56)
 const HEADER_HEIGHT = 44;
@@ -170,6 +173,26 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
       else notify("채팅방을 열지 못했어요. 잠시 후 다시 시도해 주세요");
     } finally {
       setOpening(false);
+    }
+  };
+
+  // ---- 교환 제안(EX-01): 보내면 서버가 채팅방을 만들거나 열고 제안 카드를 보냄 → 채팅방으로 이동 ----
+  const [exchangeOpen, setExchangeOpen] = useState(false);
+  const proposeExchange = async (body: ExchangeProposalRequest) => {
+    try {
+      const { chatRoomId } = await exchangeApi.propose(post.id, body);
+      setExchangeOpen(false);
+      router.push({ pathname: "/chats/[id]", params: { id: String(chatRoomId) } });
+      return true;
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : null;
+      setExchangeOpen(false);
+      if (code === "ALREADY_EXISTS") notify("이미 보낸 교환 제안이 있어요. 채팅방에서 확인해 주세요");
+      else if (code === "INVALID_STATE") notify("지금은 교환을 제안할 수 없는 글이에요");
+      else if (code === "REVERIFY_REQUIRED") notify("재인증을 마치면 교환을 제안할 수 있어요");
+      else if (code === "CHAT_DISABLED") notify("대화할 수 없는 상대예요");
+      else notify("교환 제안을 보내지 못했어요. 잠시 후 다시 시도해 주세요");
+      return false;
     }
   };
 
@@ -445,13 +468,20 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
         ) : (
           <>
             {isOffer && post.methods.includes("EXCHANGE") ? (
-              <Button variant="secondary" label="교환 제안" onPress={() => soon("교환 제안")} style={styles.button} />
+              <Button variant="secondary" label="교환 제안" onPress={() => setExchangeOpen(true)} style={styles.button} />
             ) : null}
             <Button label="채팅하기" disabled={opening} onPress={openChat} style={styles.button} />
           </>
         )}
       </View>
 
+      <ExchangeSheet
+        visible={exchangeOpen}
+        postId={post.id}
+        wantedTags={post.wantedTags}
+        onClose={() => setExchangeOpen(false)}
+        onSubmit={proposeExchange}
+      />
       <MenuSheet {...otherMenu.sheetProps} />
       <MenuSheet visible={myMenuOpen} onClose={() => setMyMenuOpen(false)} title={post.title} items={myMenu} />
       <StatusSheet
