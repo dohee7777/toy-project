@@ -20,6 +20,8 @@ type Props = {
   onConfirm: () => void;
   // 취소 버튼, 바깥(Dim) 누름, Android 뒤로가기
   onCancel?: () => void;
+  // 왼쪽 버튼이 닫기가 아닌 다른 동작일 때 (예: 재인증 실패 창의 [졸업 처리]). 바깥 누름은 그대로 onCancel
+  onSecondaryPress?: () => void;
 };
 
 export function Dialog({
@@ -31,6 +33,7 @@ export function Dialog({
   cancelLabel,
   onConfirm,
   onCancel,
+  onSecondaryPress,
 }: Props) {
   const c = useColors();
   const dismiss = onCancel ?? onConfirm;
@@ -49,7 +52,7 @@ export function Dialog({
               <Button
                 variant="secondary"
                 label={cancelLabel}
-                onPress={dismiss}
+                onPress={onSecondaryPress ?? dismiss}
                 style={styles.button}
               />
             ) : null}

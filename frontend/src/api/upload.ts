@@ -3,7 +3,7 @@
 // - 이미 올라간 주소(https://)는 그대로 두고, 폰 안의 사진(file:// 등)만 올림
 // - 목업 모드에서는 올리지 않고 폰 안 주소를 그대로 돌려줌 (목업 글 상세에서 사진 확인용)
 
-import { USE_MOCK } from "./auth";
+import { isMock } from "./mockFlags";
 import { ApiError } from "./client";
 
 const CLOUD_NAME = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME ?? "";
@@ -37,7 +37,7 @@ async function uploadOne(image: LocalImage): Promise<string> {
 
 // 순서를 유지한 채 한꺼번에 올림. 하나라도 실패하면 전체 실패(작성 내용은 화면에 그대로 남음)
 export async function uploadImages(images: LocalImage[]): Promise<string[]> {
-  if (USE_MOCK) {
+  if (isMock("upload")) {
     await new Promise((r) => setTimeout(r, 600));
     return images.map((i) => i.uri);
   }

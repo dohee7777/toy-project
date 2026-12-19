@@ -51,8 +51,8 @@ function toMyInfo(): MyInfo {
     cancelCount: 0,
     reviewCount: 8,
     freeTimeRegistered: mockHasFreeTime(),
-    verifyStatus: "NORMAL",
-    isReverifyPeriod: false,
+    verifyStatus: account.verifyStatus ?? "NORMAL",
+    isReverifyPeriod: account.isReverifyPeriod ?? false,
     counts: {
       myPosts: mine.length,
       sold: transactions.filter((t) => t.type === "SELL" || t.type === "GIVE").length,
@@ -60,7 +60,7 @@ function toMyInfo(): MyInfo {
       purchases: transactions.filter((t) => t.type === "BUY").length,
       likes: mockLikedPosts().length,
     },
-    suspension: null,
+    suspension: account.suspension ?? null,
   };
 }
 

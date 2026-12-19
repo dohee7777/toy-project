@@ -621,7 +621,10 @@ export function mockExchangeCandidates(postId: number) {
   return posts
     .filter((p) => p.author.id === MY_ID && p.direction === "OFFER" && p.status === "ON_SALE" && p.id !== postId)
     .sort((a, b) => sortTime(b) - sortTime(a))
-    .map((p) => ({ ...p, recommended: p.tags.some((t) => wanted.has(t)) }));
+    .map((p) => {
+      const matchedTags = p.tags.filter((t) => wanted.has(t));
+      return { ...p, recommended: matchedTags.length > 0, matchedTags };
+    });
 }
 
 // ---- 마이 (mock/my.ts 에서 사용) ----

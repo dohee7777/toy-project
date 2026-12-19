@@ -9,7 +9,7 @@ import { tokenStorage } from "./tokenStorage";
 // - loading: 앱 시작 시 저장된 리프레시 토큰으로 자동 로그인 시도 중 (LD-01)
 // - offline: 서버에 닿지 못함 (LD-01 연결 실패 화면, 다시 시도)
 // - signedOut: 시작 화면(ON-01)부터
-// - signedIn: 탭 화면. verifyStatus 별 화면(재인증·정지·졸업)은 fe/account-status 에서 연결
+// - signedIn: 탭 화면. 이용 정지(AU-02)·졸업(AU-03)은 user.verifyStatus 로 src/app/_layout.tsx 에서 화면을 나눔
 export type AuthStatus = "loading" | "offline" | "signedOut" | "signedIn";
 
 type AuthContextValue = {
@@ -20,8 +20,8 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
   // 연결 실패 화면의 [다시 시도]
   retry: () => void;
-  // 프로필 수정 뒤 내 정보(GET /users/me)를 다시 받아 옴. 실패하면 이전 값 유지
-  reloadUser: () => Promise<void>;
+  // 프로필 수정·재인증·졸업 처리 뒤 내 정보(GET /users/me)를 다시 받아 옴. 실패하면 이전 값 유지(null 반환)
+  reloadUser: () => Promise<Me | null>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -118,9 +118,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const reloadUser = useCallback(async () => {
     try {
-      setUser(await authApi.getMe());
+      const me = await authApi.getMe();
+      setUser(me);
+      return me;
     } catch {
       // 다음 앱 시작 때 다시 받아 옴
+      return null;
     }
   }, []);
 

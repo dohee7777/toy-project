@@ -4,7 +4,7 @@
 // - 화면이 구독하는 동안만 연결을 열고, 끊기면 3초 뒤 다시 연결. 구독이 없으면 닫음
 // - 목업 모드에서는 연결하지 않고 src/api/mock/chat.ts 의 이벤트를 그대로 받음
 
-import { USE_MOCK } from "./auth";
+import { isMock } from "./mockFlags";
 import type { Appointment, ChatMessage } from "./chat";
 import { chatApi } from "./chat";
 import { getAccessToken } from "./client";
@@ -79,18 +79,18 @@ function sendRaw(payload: object) {
 export const chatSocket = {
   subscribe(listener: Listener) {
     listeners.add(listener);
-    const offMock = USE_MOCK ? mockChatEvents.subscribe(listener) : null;
-    if (!USE_MOCK) connect();
+    const offMock = isMock("chat") ? mockChatEvents.subscribe(listener) : null;
+    if (!isMock("chat")) connect();
     return () => {
       listeners.delete(listener);
       offMock?.();
-      if (!USE_MOCK && listeners.size === 0) disconnect();
+      if (!isMock("chat") && listeners.size === 0) disconnect();
     };
   },
 
   // 보내기에 성공하면 서버가 MESSAGE 이벤트로 돌려줌. 연결이 없으면 false
   async send(chatRoomId: number, kind: "TEXT" | "IMAGE", content: string) {
-    if (USE_MOCK) {
+    if (isMock("chat")) {
       await chatApi.sendMock?.(chatRoomId, kind, content);
       return true;
     }
@@ -100,7 +100,7 @@ export const chatSocket = {
 
   // 웹소켓이 없으면 REST 로 읽음 처리
   read(chatRoomId: number, lastMessageId: number) {
-    if (!USE_MOCK && sendRaw({ type: "READ", chatRoomId, lastMessageId })) return;
+    if (!isMock("chat") && sendRaw({ type: "READ", chatRoomId, lastMessageId })) return;
     chatApi.markRead(chatRoomId, lastMessageId).catch(() => {});
   },
 };

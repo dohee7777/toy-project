@@ -14,7 +14,7 @@ import HeartIcon from "@/assets/icons/heart.svg";
 import RightIcon from "@/assets/icons/right.svg";
 import SettingsIcon from "@/assets/icons/settings.svg";
 import SwapIcon from "@/assets/icons/swap.svg";
-import { Avatar, EmptyState, Segmented, Spinner, useToast } from "@/components/ui";
+import { Avatar, EmptyState, Segmented, Spinner } from "@/components/ui";
 import { radius, space, typography } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
 
@@ -38,7 +38,6 @@ export function MyScreen() {
   const c = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const toast = useToast();
   const departments = useDepartments();
   const recentCount = useRecentViewCount();
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -69,7 +68,6 @@ export function MyScreen() {
   };
 
   const go = (href: Href) => router.push(href);
-  const comingSoon = (what: string) => toast.show(`${what}은 준비 중이에요`);
 
   if (load.status !== "ready") {
     return (
@@ -167,7 +165,7 @@ export function MyScreen() {
         <View style={styles.content}>
           <Pressable
             role="button"
-            onPress={reverify ? () => comingSoon("재인증 화면") : () => go("/my/posts")}
+            onPress={reverify ? () => go("/reverify") : () => go("/my/posts")}
             style={({ pressed }) => [styles.tip, { backgroundColor: c.bg.inverse }, pressed && styles.pressed]}
           >
             <Text style={[typography.body312Bold, { color: c.text.accent }]}>{reverify ? "재인증" : "TIP"}</Text>

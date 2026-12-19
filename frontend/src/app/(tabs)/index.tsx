@@ -9,7 +9,8 @@ import BellIcon from "@/assets/icons/bell.svg";
 import DownIcon from "@/assets/icons/down.svg";
 import InfoIcon from "@/assets/icons/info.svg";
 import { useAuth } from "@/auth/AuthProvider";
-import { EmptyState, SectionHeader, Segmented, Spinner, useToast } from "@/components/ui";
+import { EmptyState, SectionHeader, Segmented, Spinner } from "@/components/ui";
+import { RestrictedHome } from "@/features/account/RestrictedHome";
 import { CompactPostRow } from "@/features/posts/components/CompactPostRow";
 import { RecentPostCard } from "@/features/posts/components/RecentPostCard";
 import { SkeletonCard, SkeletonRow } from "@/features/posts/components/Skeleton";
@@ -36,11 +37,17 @@ const CAMPUS_OPTIONS: { value: Campus | null; label: string }[] = [
   { value: "UNJEONG", label: "운정그린 캠퍼스" },
 ];
 
-export default function HomeScreen() {
+// 재인증 기간이 지난 미인증 계정은 이용 제한 홈(AU-01 · 이용 제한 중)
+export default function HomeRoute() {
+  const { user } = useAuth();
+  if (user?.verifyStatus === "UNVERIFIED") return <RestrictedHome />;
+  return <HomeScreen />;
+}
+
+function HomeScreen() {
   const c = useColors();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const toast = useToast();
   const { user } = useAuth();
   const { campus } = useSearchState();
   const [share, setShare] = useState<Share>("giveaway");
@@ -65,7 +72,6 @@ export default function HomeScreen() {
   const reverify = user?.verifyStatus === "REVERIFY_REQUIRED" || user?.isReverifyPeriod;
   const campusTitle = campus ? `${CAMPUS_NAME[campus]} 캠퍼스` : "전체 캠퍼스";
   const openPost = (id: number) => router.push({ pathname: "/posts/[id]", params: { id: String(id) } });
-  const comingSoon = (what: string) => toast.show(`${what}은 준비 중이에요`);
 
   const refresh = () => {
     giveaway.refresh();
@@ -99,7 +105,7 @@ export default function HomeScreen() {
       {reverify ? (
         <Pressable
           role="button"
-          onPress={() => comingSoon("재인증 화면")}
+          onPress={() => router.push("/reverify")}
           style={[styles.banner, { backgroundColor: c.bg.brandSubtle }]}
         >
           <InfoIcon width={20} height={20} color={c.icon.default} />

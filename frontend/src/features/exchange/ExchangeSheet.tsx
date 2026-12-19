@@ -103,7 +103,7 @@ function Body({ postId, wantedTags, onSubmit }: Props) {
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
         {items.map((p) => {
           const selected = choice?.type === "post" && choice.id === p.id;
-          const match = p.recommended ? matchLabel(p.tags, wantedTags) : null;
+          const match = p.recommended ? matchLabel(p, wantedTags) : null;
           return (
             <Pressable
               key={p.id}
@@ -159,9 +159,9 @@ function Body({ postId, wantedTags, onSubmit }: Props) {
   );
 }
 
-// "#자료구조 일치". 서버는 recommended 만 주므로 겹치는 태그는 앱이 찾음 (못 찾으면 "원하는 물건과 비슷해요")
-function matchLabel(tags: string[], wanted: string[]) {
-  const hit = tags.find((t) => wanted.includes(t));
+// "#자료구조 일치". 서버가 준 matchedTags 첫 태그, 없으면 앱이 직접 비교 (못 찾으면 "원하는 물건과 비슷해요")
+function matchLabel(p: ExchangeCandidate, wanted: string[]) {
+  const hit = p.matchedTags?.[0] ?? p.tags.find((t) => wanted.includes(t));
   return hit ? `#${hit} 일치` : "원하는 물건과 비슷해요";
 }
 

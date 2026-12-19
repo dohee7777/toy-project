@@ -43,7 +43,9 @@
 EXPO_PUBLIC_USE_MOCK=true
 ```
 
-- 적용 범위: 가입·로그인·비밀번호 찾기 API (`src/api/auth.ts` → `src/api/mock/auth.ts`), 글 목록·검색·카테고리·알림 수 API (`src/api/posts.ts` → `src/api/mock/posts.ts`), 채팅 API·실시간 연결
+- 적용 범위: `src/api/*.ts` 전체 (각 파일 → `src/api/mock/*.ts`), 채팅 실시간 연결 포함
+- 일부 기능만 목업: `EXPO_PUBLIC_MOCK=chat,exchange,notifications` 처럼 기능 이름을 쉼표로 적으면 그 기능만 목업, 나머지는 실서버 (`USE_MOCK=true`면 무시)
+  - 기능 이름: `auth`, `posts`, `upload`, `chat`, `exchange`, `timetable`, `notifications`, `my`, `account` (`src/api/mockFlags.ts`)
 - 인증 코드: `123456`
 - 가입된 예시 계정: 학번 `20250001` / 비밀번호 `test1234` (목업 전용 값, 실제 서버 계정 아님)
 - 가입 대상이 아닌 학번 예시: 입학 연도(앞 네 자리)가 2015~올해가 아닌 학번 (예: `12345678`)

@@ -1,11 +1,11 @@
 // 공강 시간표 API (노션 API 명세서 7장, TT-01)
-// EXPO_PUBLIC_USE_MOCK=true 이면 서버 대신 src/api/mock/timetable.ts 사용
+// 목업 스위치(src/api/mockFlags.ts)가 timetable 이면 서버 대신 src/api/mock/timetable.ts 사용
 // - 조회·저장(GET·PUT /users/me/free-times): BE be/account-freetime 브랜치에 구현됨 (머지 전)
 // - 캡처 인식(POST /timetable/recognize): 🤖 AI 확정 후 작성 예정이라 서버에 아직 없음 → 실패하면 화면은 "읽기 실패"로 처리
 // - 요일 MON~SAT, 시각 "HH:mm". 공강 계산 기준은 월~토 09:00~21:00 (서버가 수업이 없는 시간으로 계산)
 // - 수업 이름은 본인에게만 보임. 학원 같은 개인 일정도 classes 에 넣어 보냄
 
-import { USE_MOCK } from "./auth";
+import { isMock } from "./mockFlags";
 import { api } from "./client";
 import { mockTimetableApi } from "./mock/timetable";
 
@@ -37,4 +37,4 @@ const realTimetableApi: TimetableApi = {
   recognize: (imageUrl) => api.post("/timetable/recognize", { imageUrl }),
 };
 
-export const timetableApi: TimetableApi = USE_MOCK ? mockTimetableApi : realTimetableApi;
+export const timetableApi: TimetableApi = isMock("timetable") ? mockTimetableApi : realTimetableApi;

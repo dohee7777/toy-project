@@ -224,10 +224,13 @@ export function ChatRoomScreen({ id }: { id: number }) {
               ? `하루 ${won(room.post.price)}`
               : won(room.post.price);
   const showApplicants = action === "select" && (room.applicantCount ?? 0) >= 2;
+  // 이용 정지된 상대는 partner.status ACTIVE + canSend false (BE 답변 12/18)
   const disabledNotice =
     room.partner.status === "GRADUATED"
       ? "상대가 졸업해 더 이상 대화할 수 없어요\n대화 기록은 남아 있어요"
-      : "상대가 탈퇴했거나 차단해서 대화할 수 없어요";
+      : room.partner.status === "ACTIVE"
+        ? "지금은 상대와 대화할 수 없어요"
+        : "상대가 탈퇴했거나 차단해서 대화할 수 없어요";
 
   const openPost = () => router.push({ pathname: "/posts/[id]", params: { id: String(room.post.id) } });
 
