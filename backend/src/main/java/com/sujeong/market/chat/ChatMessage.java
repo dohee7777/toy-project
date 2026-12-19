@@ -24,6 +24,8 @@ public class ChatMessage {
     @Column(columnDefinition = "TEXT")
     private String content;
 
+    private Long appointmentId;   // 약속 카드(APPOINTMENT)일 때만
+
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -31,10 +33,15 @@ public class ChatMessage {
     }
 
     public ChatMessage(Long chatRoomId, Long senderId, String kind, String content) {
+        this(chatRoomId, senderId, kind, content, null);
+    }
+
+    public ChatMessage(Long chatRoomId, Long senderId, String kind, String content, Long appointmentId) {
         this.chatRoomId = chatRoomId;
         this.senderId = senderId;
         this.kind = kind;
         this.content = content;
+        this.appointmentId = appointmentId;
     }
 
     public Long getId() { return id; }
@@ -42,5 +49,6 @@ public class ChatMessage {
     public Long getSenderId() { return senderId; }
     public String getKind() { return kind; }
     public String getContent() { return content; }
+    public Long getAppointmentId() { return appointmentId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

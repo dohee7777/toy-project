@@ -107,6 +107,10 @@ public class User {
         this.reverifiedAt = LocalDateTime.now();
     }
 
+    // 약속 취소 수 / 거래 완료 수
+    public void increaseCancelCount() { this.cancelCount++; }
+    public void increaseCompletedCount() { this.completedCount++; }
+
     // 이용 정지 (신고 기능 만들 때 사용). until이 null이면 기간 미정
     public void suspend(String reason, LocalDateTime until) {
         this.verifyStatus = "SUSPENDED";
