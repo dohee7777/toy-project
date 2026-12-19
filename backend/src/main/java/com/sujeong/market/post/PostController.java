@@ -4,9 +4,15 @@ import com.sujeong.market.auth.AuthInterceptor;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
 import com.sujeong.market.meta.MetaController;
+import com.sujeong.market.review.Review;
+import com.sujeong.market.review.ReviewPoints;
+import com.sujeong.market.review.ReviewRepository;
+import com.sujeong.market.trade.Transaction;
+import com.sujeong.market.trade.TransactionRepository;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,15 +45,22 @@ public class PostController {
     private final BumpService bumpService;
     private final PostLikeRepository likeRepository;
     private final AiService aiService;
+    private final TransactionRepository transactionRepository;
+    private final ReviewRepository reviewRepository;
+    private final ApplicationEventPublisher events;
 
     public PostController(PostRepository postRepository, UserRepository userRepository,
                           BumpService bumpService, PostLikeRepository likeRepository,
-                          AiService aiService) {
+                          AiService aiService, TransactionRepository transactionRepository,
+                          ReviewRepository reviewRepository, ApplicationEventPublisher events) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.bumpService = bumpService;
         this.likeRepository = likeRepository;
         this.aiService = aiService;
+        this.transactionRepository = transactionRepository;
+        this.reviewRepository = reviewRepository;
+        this.events = events;
     }
 
     // ---- 요청 모양 (명세 "글 등록 요청") ----
@@ -234,6 +247,12 @@ public class PostController {
             postId = p.getId();
         }
 
+        // 저장이 끝나면 매칭 알림을 따로 계산 (ai.MatchService)
+        List<Long> savedIds = new ArrayList<>();
+        savedIds.add(postId);
+        if (linkedPostId != null) savedIds.add(linkedPostId);
+        events.publishEvent(new PostSavedEvent(savedIds));
+
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("postId", postId);
         data.put("linkedPostId", linkedPostId);
@@ -324,7 +343,10 @@ public class PostController {
                 linked.put("title", other.getTitle());
                 linked.put("price", other.getPrice());
                 linked.put("status", other.getStatus());
-                linked.put("dueDate", null);   // TODO: 거래(대여) 기능 만들 때 반납 예정일
+                // 연결된 대여 글이 대여 중이면 반납 예정일
+                linked.put("dueDate", transactionRepository.findByPostIdAndStatus(other.getId(), "RENTING").stream()
+                        .map(Transaction::getDueDate).filter(d -> d != null).findFirst()
+                        .map(Object::toString).orElse(null));
             }
         }
         data.put("linkedPost", linked);
@@ -339,7 +361,29 @@ public class PostController {
             author.put("id", writer.getId());
             author.put("nickname", writer.getNickname());
             author.put("departmentBadge", badge != null ? badge : firstDept);
-            author.put("completedCount", writer.getCompletedCount());        }
+            author.put("completedCount", writer.getCompletedCount());
+
+            // 받은 후기: 평균 별점(없으면 null), 많이 받은 좋았던 점 최대 3개
+            List<Review> reviews = reviewRepository.findByTargetIdOrderByIdDesc(writer.getId());
+            Double rating = null;
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            if (!reviews.isEmpty()) {
+                int sum = 0;
+                for (Review rv : reviews) {
+                    sum += rv.getRating();
+                    for (String g : rv.getGoodPoints()) {
+                        if (ReviewPoints.LABELS.containsKey(g)) counts.merge(g, 1, Integer::sum);
+                    }
+                }
+                rating = Math.round(sum * 10.0 / reviews.size()) / 10.0;
+            }
+            List<String> keywords = counts.entrySet().stream()
+                    .sorted((a, b) -> b.getValue() - a.getValue())
+                    .limit(3).map(e -> ReviewPoints.LABELS.get(e.getKey())).toList();
+            author.put("reviewCount", reviews.size());
+            author.put("rating", rating);
+            author.put("reviewKeywords", keywords);
+        }
         data.put("author", author);
         data.put("isMine", isMine);
 

@@ -9,7 +9,6 @@ import com.sujeong.market.post.PostRepository;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,34 +19,28 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 // 명세 4번: AI 추천·금지 품목(ai-suggest), 등록 후 매칭 목록(matches)
 @RestController
 @RequestMapping("/api/posts")
 public class AiController {
 
-    private static final List<String> TRADABLE = List.of("ON_SALE", "AVAILABLE", "OPEN");
-    private static final int MAX_MATCHES = 20;
-
     private final AiService aiService;
     private final PostRepository postRepository;
     private final UserRepository userRepository;
     private final PostCardMapper cardMapper;
-    private final double threshold;
+    private final MatchService matchService;
 
     public AiController(AiService aiService, PostRepository postRepository, UserRepository userRepository,
-                        PostCardMapper cardMapper,
-                        @Value("${matching.threshold:0.90}") double threshold) {
+                        PostCardMapper cardMapper, MatchService matchService) {
         this.aiService = aiService;
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.cardMapper = cardMapper;
-        this.threshold = threshold;
+        this.matchService = matchService;
     }
 
     public record SuggestRequest(String title, String description) {}
@@ -68,6 +61,7 @@ public class AiController {
     }
 
     // ================= 등록 후 매칭 목록 =================
+    // 매칭된 글 작성자에게 알림도 보냄 (이미 보낸 알림은 다시 안 보냄). 글 등록 직후에도 서버가 따로 보냄
     @GetMapping("/{id}/matches")
     @Transactional
     public ApiResponse<Map<String, Object>> matches(@PathVariable Long id, HttpServletRequest request) {
@@ -76,76 +70,22 @@ public class AiController {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "글을 찾을 수 없어요."));
         boolean offer = "OFFER".equals(post.getDirection());
 
+        MatchService.Result r = matchService.find(post);
+        List<Post> matched = r.posts();
+        int notified = matched.isEmpty() ? 0 : matchService.notifyMatches(post.getId(), matched);
+
         List<Map<String, Object>> items = new ArrayList<>();
-        List<Double> base = "CLOSED".equals(post.getStatus()) ? null : aiService.vectorOf(post);
-
-        if (base != null) {
-            // 1) 거래 조건으로 먼저 거름
-            List<Post> candidates = postRepository.findAll().stream()
-                    .filter(c -> !c.getId().equals(post.getId()))
-                    .filter(c -> !c.getAuthorId().equals(post.getAuthorId()))
-                    .filter(c -> !c.getDirection().equals(post.getDirection()))
-                    .filter(c -> TRADABLE.contains(c.getStatus()))
-                    .filter(c -> methodsMatch(post, c))
-                    .filter(c -> campusMatch(post, c))
-                    .toList();
-
-            // 2) 유사도 계산 → 기준 점수 이상만
-            Map<Long, Double> scores = new HashMap<>();
-            List<Post> matched = new ArrayList<>();
-            for (Post c : candidates) {
-                List<Double> v = aiService.vectorOf(c);
-                if (v == null || v.size() != base.size()) continue;
-                double score = cosine(base, v);
-                if (score >= threshold) {
-                    scores.put(c.getId(), score);
-                    matched.add(c);
-                }
-            }
-
-            // 3) 유사도 높은 순
-            matched.sort((a, b) -> Double.compare(scores.get(b.getId()), scores.get(a.getId())));
-            if (matched.size() > MAX_MATCHES) matched = matched.subList(0, MAX_MATCHES);
-
-            List<Map<String, Object>> cards = cardMapper.toCards(matched, viewerId);
-            for (int i = 0; i < matched.size(); i++) {
-                Map<String, Object> card = new LinkedHashMap<>(cards.get(i));
-                card.put("score", Math.round(scores.get(matched.get(i).getId()) * 1000) / 1000.0);
-                items.add(card);
-            }
+        List<Map<String, Object>> cards = cardMapper.toCards(matched, viewerId);
+        for (int i = 0; i < matched.size(); i++) {
+            Map<String, Object> card = new LinkedHashMap<>(cards.get(i));
+            card.put("score", Math.round(r.scores().get(matched.get(i).getId()) * 1000) / 1000.0);
+            items.add(card);
         }
 
         Map<String, Object> data = new LinkedHashMap<>();
-        if (offer) data.put("notifiedCount", items.size());   // TODO: 알림 기능 만들 때 실제 알림 보낸 수
+        if (offer) data.put("notifiedCount", notified);   // 매칭 알림을 받은 구해요 작성자 수
         data.put("items", items);
         return ApiResponse.ok(data);
-    }
-
-    // ================= 도우미 =================
-    // 내놓아요 판매 ↔ 구해요 구매, 대여 ↔ 대여
-    private static boolean methodsMatch(Post a, Post b) {
-        Post offer = "OFFER".equals(a.getDirection()) ? a : b;
-        Post req = offer == a ? b : a;
-        boolean sellBuy = offer.getMethods().contains("SELL") && req.getMethods().contains("BUY");
-        boolean rentRent = offer.getMethods().contains("RENT") && req.getMethods().contains("RENT");
-        return sellBuy || rentRent;
-    }
-
-    // 둘 다 직거래면 같은 캠퍼스만. 한쪽이라도 온라인이면 캠퍼스 상관없음
-    private static boolean campusMatch(Post a, Post b) {
-        if (a.isOnline() || b.isOnline()) return true;
-        return Objects.equals(a.getCampus(), b.getCampus());
-    }
-
-    private static double cosine(List<Double> a, List<Double> b) {
-        double dot = 0, na = 0, nb = 0;
-        for (int i = 0; i < a.size(); i++) {
-            dot += a.get(i) * b.get(i);
-            na += a.get(i) * a.get(i);
-            nb += b.get(i) * b.get(i);
-        }
-        if (na == 0 || nb == 0) return 0;
-        return dot / (Math.sqrt(na) * Math.sqrt(nb));
     }
 
     // 글쓰기 제한 계정 (글 등록과 같은 코드)
