@@ -15,7 +15,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, Object>> handleApi(ApiException e) {
-        return ResponseEntity.status(e.getStatus()).body(body(e.getCode(), e.getMessage()));
+        Map<String, Object> body = body(e.getCode(), e.getMessage());
+        body.putAll(e.getExtra());   // 예: PROHIBITED_ITEM이면 prohibited 값이 같이 들어감
+        return ResponseEntity.status(e.getStatus()).body(body);
     }
 
     // 깨진 JSON, 타입이 틀린 값 (예: 문자열이어야 할 곳에 배열)
