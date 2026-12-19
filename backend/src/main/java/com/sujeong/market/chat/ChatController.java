@@ -99,6 +99,14 @@ public class ChatController {
 
         ChatRoom room = roomRepository.save(new ChatRoom(post.getId(), post.getAuthorId(), me.getId()));
         post.setChatCount(post.getChatCount() + 1);
+        // 온라인 상품(나눔 제외)은 채팅방이 생길 때 거래도 같이 생성 (명세)
+        if (post.isOnline() && !isGiveaway(post)) {
+            boolean offer = "OFFER".equals(post.getDirection());
+            transactionRepository.save(new Transaction(post.getId(), room.getId(),
+                    offer ? room.getOwnerId() : room.getPartnerId(),
+                    offer ? room.getPartnerId() : room.getOwnerId(),
+                    AppointmentService.kindOf(post)));
+        }
         return ApiResponse.ok(Map.of("chatRoomId", room.getId()));
     }
 
