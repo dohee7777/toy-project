@@ -61,6 +61,7 @@ function RootNavigator() {
         <Stack.Screen name="browse" />
         <Stack.Screen name="chats/[id]" />
         <Stack.Screen name="timetable" />
+        <Stack.Screen name="notifications" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

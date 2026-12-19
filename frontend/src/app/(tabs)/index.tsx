@@ -89,7 +89,7 @@ export default function HomeScreen() {
           role="button"
           accessibilityLabel={unread > 0 ? "알림, 새 알림 있음" : "알림"}
           hitSlop={10}
-          onPress={() => comingSoon("알림 화면")}
+          onPress={() => router.push("/notifications")}
         >
           <BellIcon width={24} height={24} color={c.icon.default} />
           {unread > 0 ? <View style={[styles.dot, { backgroundColor: c.icon.danger }]} /> : null}
