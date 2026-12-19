@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.sujeong.market.ai.AiService;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,10 +33,13 @@ public class PostEditController {
 
     private final PostRepository postRepository;
     private final PostLikeRepository likeRepository;
+    private final AiService aiService;
 
-    public PostEditController(PostRepository postRepository, PostLikeRepository likeRepository) {
+    public PostEditController(PostRepository postRepository, PostLikeRepository likeRepository,
+                              AiService aiService) {
         this.postRepository = postRepository;
         this.likeRepository = likeRepository;
+        this.aiService = aiService;
     }
 
     // 바뀐 필드만 보냄. 안 보낸(null) 필드는 그대로 둠. direction·methods는 수정 불가.
@@ -214,6 +219,8 @@ public class PostEditController {
         post.setRentMaxDuration(maxD);
         post.setRentDurationUnit(unit);
         if (req.neededDate() != null) post.setNeededDate(req.neededDate());
+        // 내용이 바뀌었으니 벡터는 지우고 다음에 다시 만듦
+        aiService.clearVectors(group.stream().map(Post::getId).toList());
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("postId", post.getId());
@@ -233,6 +240,7 @@ public class PostEditController {
                     .ifPresent(other -> other.setLinkedPostId(null));
         }
         likeRepository.deleteByPostId(post.getId());   // 이 글의 찜 기록도 같이 삭제
+        aiService.clearVectors(List.of(post.getId()));    // 이 글의 벡터도 삭제
         postRepository.delete(post);
 
         Map<String, Object> data = new LinkedHashMap<>();

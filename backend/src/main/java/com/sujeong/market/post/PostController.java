@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.sujeong.market.ai.AiService;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,13 +38,16 @@ public class PostController {
     private final UserRepository userRepository;
     private final BumpService bumpService;
     private final PostLikeRepository likeRepository;
+    private final AiService aiService;
 
     public PostController(PostRepository postRepository, UserRepository userRepository,
-                          BumpService bumpService, PostLikeRepository likeRepository) {
+                          BumpService bumpService, PostLikeRepository likeRepository,
+                          AiService aiService) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.bumpService = bumpService;
         this.likeRepository = likeRepository;
+        this.aiService = aiService;
     }
 
     // ---- 요청 모양 (명세 "글 등록 요청") ----
@@ -127,6 +132,9 @@ public class PostController {
         if (!"BOOK".equals(req.category()) && !book.isEmpty()) {
             throw bad("책 상태는 교재·도서 카테고리에서만 쓸 수 있어요.");
         }
+
+        // 금지 품목 검사 (금지면 PROHIBITED_ITEM, AI 실패면 그냥 등록)
+        aiService.checkBeforeCreate(userId, req.checkId(), title, description);
 
         // ---- 방식별 검증 + 저장 ----
         Long postId;
