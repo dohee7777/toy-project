@@ -199,16 +199,18 @@ ngrok http 8080
 | ⭐ 합의 취소, 신원 공개 카드 | 완료 |
 | ⭐ 책 정보 자동 입력 (ISBN·제목 검색) | 완료 |
 | 실제 인증 메일 발송 (Gmail SMTP, 설정으로 켜고 끔) | 완료 |
-| ⭐ 푸시 알림, 새 기기 로그인 인증 | 예정 |
+| ⭐ AI 경고 무시(ignoreProhibited), 신고 결과 알림(REPORT_RESULT) | 완료 |
+| ⭐ 푸시 알림 | 예정 |
+| ⭐ 새 기기 로그인 인증 | 안 함 (시연에 필요 없음) |
 | 위험 문구 감지 | 안 함 (개발 전달 문서 기준) |
 
-## PR 머지 순서
+## 신고 처리 (운영자)
 
-PR이 이어져 있어서 순서대로 머지함 (머지 후 브랜치 삭제하면 다음 PR 기준이 자동으로 `main`이 됨).
+DB에서 `reports.status`를 `RESOLVED`(조치 완료) 또는 `NO_VIOLATION`(위반 없음)으로 바꾸면 1분 안에 신고한 사람에게 `REPORT_RESULT` 알림이 감 (targetType `REPORT`, targetId 신고 id → 신고 결과 화면). `resolved_at`을 비워 두면 알림 보낼 때 채움.
 
-`be/chat-ws` → `be/appointment` → `be/exchange` → `be/notification` → `be/review` → `be/notification-text` → `be/report`(README 포함) → `be/match` → `be/cleanup` → `be/star-features` → `be/appointment-extras` → `be/email`
-
-`be/ai-connect`(#37)는 main에 머지됨. 마지막 `be/match`는 main을 합친 상태라 신고 PR 다음에 머지.
+```sql
+UPDATE reports SET status = 'RESOLVED' WHERE id = 1;
+```
 
 ## 작업 규칙
 

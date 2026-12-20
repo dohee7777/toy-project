@@ -62,7 +62,8 @@ public class AiService {
     // ================= 글 등록 직전 금지 품목 검사 =================
     // checkId의 제목·설명이 같으면 그 결과를 쓰고, 아니면 AI를 다시 부름.
     // AI가 실패하면 등록을 허용하고 로그만 남김(명세).
-    public void checkBeforeCreate(Long userId, String checkId, String title, String description) {
+    // ⭐ ignore=true면 금지로 나와도 막지 않고 true를 돌려줌 (글에 "AI 경고 무시" 표시용)
+    public boolean checkBeforeCreate(Long userId, String checkId, String title, String description, boolean ignore) {
         PostCheck check = null;
         if (checkId != null) {
             check = checkRepository.findById(checkId)
@@ -76,8 +77,12 @@ public class AiService {
                 check = analyze(userId, title, description);
             } catch (ApiException e) {
                 log.warn("금지 품목 검사 실패, 등록 허용: userId={} code={}", userId, e.getCode());
-                return;
+                return false;
             }
+        }
+        if (check.isProhibited() && ignore) {
+            log.info("AI 경고 무시하고 등록: userId={} type={}", userId, check.getProhibitedType());
+            return true;
         }
         if (check.isProhibited()) {
             Map<String, Object> extra = new LinkedHashMap<>();
@@ -85,6 +90,7 @@ public class AiService {
             String message = check.getReason() != null ? check.getReason() : "거래가 금지된 품목이에요.";
             throw new ApiException(HttpStatus.BAD_REQUEST, "PROHIBITED_ITEM", message, extra);
         }
+        return false;
     }
 
     // ================= 글 벡터 =================
