@@ -24,19 +24,27 @@ public class AuthController {
     private final JwtProvider jwtProvider;
     private final RevokedTokenStore revokedTokenStore;
     private final PushTokenRepository pushTokenRepository;
+    private final boolean deviceVerifyEnabled;
+
+    // ⭐ 새 기기 인증 대기: 학번 → (인증할 기기, 만료 시각). 코드는 EmailCodeService가 관리
+    private record PendingDevice(String deviceId, java.time.LocalDateTime expiresAt) {}
+    private final Map<String, PendingDevice> pendingDevices = new java.util.concurrent.ConcurrentHashMap<>();
 
     public AuthController(EmailCodeService emailCodeService,
                           UserRepository userRepository,
                           PasswordEncoder passwordEncoder,
                           JwtProvider jwtProvider,
                           RevokedTokenStore revokedTokenStore,
-                          PushTokenRepository pushTokenRepository) {
+                          PushTokenRepository pushTokenRepository,
+                          @org.springframework.beans.factory.annotation.Value("${app.device-verify.enabled:false}")
+                          boolean deviceVerifyEnabled) {
         this.emailCodeService = emailCodeService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtProvider = jwtProvider;
         this.revokedTokenStore = revokedTokenStore;
         this.pushTokenRepository = pushTokenRepository;
+        this.deviceVerifyEnabled = deviceVerifyEnabled;
     }
 
     @PostMapping("/email-code")
@@ -116,7 +124,63 @@ public class AuthController {
                 || password == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "LOGIN_FAILED", "학번 또는 비밀번호가 맞지 않아요.");
         }
+
+        // ⭐ 새 기기 로그인 인증 (app.device-verify.enabled=true일 때만, 기본은 꺼짐)
+        String deviceId = cleanDeviceId(body.get("deviceId"));
+        if (!deviceVerifyEnabled || deviceId == null) {
+            // 꺼져 있으면 기기만 기록 (나중에 켜면 마지막 기기를 믿는 기기로 씀)
+            if (deviceId != null && !deviceId.equals(user.getDeviceId())) {
+                user.changeDeviceId(deviceId);
+                userRepository.save(user);
+            }
+            if (deviceVerifyEnabled) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "deviceId가 필요해요.");
+            }
+            return ApiResponse.ok(tokenResponse(user));
+        }
+        if (user.getDeviceId() == null) {          // 처음 로그인한 기기는 그대로 믿음
+            user.changeDeviceId(deviceId);
+            userRepository.save(user);
+        } else if (!user.getDeviceId().equals(deviceId)) {
+            // 처음 보는 기기: 학교 메일로 코드 보내고 인증 요청
+            emailCodeService.sendCode(user.getStudentId());
+            pendingDevices.put(user.getStudentId(),
+                    new PendingDevice(deviceId, java.time.LocalDateTime.now().plusMinutes(10)));
+            throw new ApiException(HttpStatus.FORBIDDEN, "NEW_DEVICE_VERIFICATION_REQUIRED",
+                    "새 기기에서 로그인했어요. 학교 메일로 보낸 인증 코드를 입력해 주세요.");
+        }
         return ApiResponse.ok(tokenResponse(user));
+    }
+
+    // ⭐ 새 기기 메일 코드 확인 (명세 LG-01). 성공하면 이 기기로 로그인되고, 이전 기기는 로그아웃
+    @PostMapping("/login/device-verify")
+    public ApiResponse<Map<String, Object>> deviceVerify(@RequestBody Map<String, String> body) {
+        String studentId = body.get("studentId");
+        String deviceId = cleanDeviceId(body.get("deviceId"));
+        PendingDevice pending = studentId == null ? null : pendingDevices.get(studentId);
+        if (pending == null || pending.expiresAt().isBefore(java.time.LocalDateTime.now())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CODE_EXPIRED", "인증이 만료됐어요. 다시 로그인해 주세요.");
+        }
+        if (deviceId == null || !deviceId.equals(pending.deviceId())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "로그인한 기기와 deviceId가 달라요.");
+        }
+        emailCodeService.verify(studentId, body.get("code"));   // CODE_MISMATCH / CODE_EXPIRED
+        pendingDevices.remove(studentId);
+
+        User user = userRepository.findByStudentId(studentId)
+                .filter(u -> !"WITHDRAWN".equals(u.getVerifyStatus()))
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "LOGIN_FAILED", "다시 로그인해 주세요."));
+        user.changeDeviceId(deviceId);
+        user.logoutOtherSessions();                         // 이전 기기 토큰은 못 씀
+        userRepository.save(user);
+        pushTokenRepository.findById(user.getId()).ifPresent(pushTokenRepository::delete);   // 이전 기기 푸시 끊기
+        return ApiResponse.ok(tokenResponse(user));
+    }
+
+    private static String cleanDeviceId(String deviceId) {
+        if (deviceId == null || deviceId.isBlank()) return null;
+        String d = deviceId.trim();
+        return d.length() > 100 ? d.substring(0, 100) : d;
     }
 
     @PostMapping("/refresh")
@@ -126,14 +190,16 @@ public class AuthController {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다시 로그인해 주세요.");
         }
         Long userId;
+        java.util.Date issuedAt;
         try {
             userId = jwtProvider.parse(refreshToken, "refresh");
+            issuedAt = jwtProvider.issuedAt(refreshToken);
         } catch (Exception e) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다시 로그인해 주세요.");
         }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다시 로그인해 주세요."));
-        if ("WITHDRAWN".equals(user.getVerifyStatus())) {
+        if ("WITHDRAWN".equals(user.getVerifyStatus()) || !user.acceptsTokenIssuedAt(issuedAt)) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다시 로그인해 주세요.");
         }
         Map<String, Object> data = new LinkedHashMap<>();

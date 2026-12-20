@@ -24,3 +24,6 @@ jwt.secret=
 
 # (선택) 푸시 알림(Expo) 끄기. 기본은 켜짐
 # app.push.enabled=false
+
+# (선택) 새 기기 로그인 인증 켜기. 기본은 꺼짐 (켜면 앱에 인증 코드 입력 화면 필요)
+# app.device-verify.enabled=true

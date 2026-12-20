@@ -202,7 +202,7 @@ ngrok http 8080
 | 실제 인증 메일 발송 (Gmail SMTP, 설정으로 켜고 끔) | 완료 |
 | ⭐ AI 경고 무시(ignoreProhibited), 신고 결과 알림(REPORT_RESULT) | 완료 |
 | ⭐ 푸시 알림 (Expo, 알림·채팅) | 완료 |
-| ⭐ 새 기기 로그인 인증 | 안 함 (시연에 필요 없음) |
+| ⭐ 새 기기 로그인 인증 (기본 꺼짐) | 완료 |
 | 위험 문구 감지 | 안 함 (개발 전달 문서 기준) |
 
 ## 푸시 알림 (Expo)
@@ -212,6 +212,13 @@ ngrok http 8080
 - 채팅 메시지는 상대가 WebSocket에 접속해 있지 않을 때만 푸시. 제목 = 보낸 사람 닉네임, 내용 = 메시지(사진이면 "사진을 보냈어요"). data: `{kind:"CHAT", chatRoomId, messageId}`. 알림 설정 `chat`을 끄면 안 감
 - 로그아웃·탈퇴하면 토큰 삭제. Expo가 `DeviceNotRegistered`(앱 삭제 등)를 주면 토큰 삭제
 - 끄기: `app.push.enabled=false`
+
+## 새 기기 로그인 인증 (기본 꺼짐)
+
+- 켜기: `app.device-verify.enabled=true` (기본 false → 앱이 몰라도 로그인 그대로 됨. 꺼져 있을 때도 마지막 로그인 기기는 기록)
+- 켜면: 로그인 `{studentId, password, deviceId}`에서 처음 보는 기기면 403 `NEW_DEVICE_VERIFICATION_REQUIRED` + 학교 메일로 코드 발송
+- `POST /api/auth/login/device-verify {studentId, code, deviceId}` → 로그인과 같은 응답. 이전 기기의 토큰(REST·WebSocket·refresh)은 못 쓰게 되고 푸시 토큰도 삭제
+- 처음 로그인한 기기는 인증 없이 믿는 기기로 등록. 코드는 5분, 인증 대기는 10분
 
 ## 신고 처리 (운영자)
 

@@ -56,6 +56,11 @@ public class User {
     private LocalDateTime suspendedAt;    // 정지 시작 시각
     private LocalDateTime suspendedUntil; // 정지 끝나는 시각
 
+    // ---- ⭐ 새 기기 로그인 인증 ----
+    @Column(length = 100)
+    private String deviceId;                   // 마지막으로 로그인한(믿는) 기기
+    private LocalDateTime sessionsValidAfter;  // 이 시각 전에 받은 토큰은 못 씀 (새 기기 인증 후 이전 기기 로그아웃)
+
     protected User() {
     }
 
@@ -117,5 +122,21 @@ public class User {
         this.suspensionReason = reason;
         this.suspendedAt = LocalDateTime.now();
         this.suspendedUntil = until;
+    }
+
+    // ⭐ 새 기기 로그인 인증
+    public String getDeviceId() { return deviceId; }
+    public void changeDeviceId(String deviceId) { this.deviceId = deviceId; }
+
+    // 지금까지 받은 토큰을 전부 못 쓰게 함 (이전 기기 로그아웃)
+    public void logoutOtherSessions() {
+        this.sessionsValidAfter = LocalDateTime.now().withNano(0);
+    }
+
+    // 토큰이 발급된 시각(iat)이 로그아웃 시각보다 앞이면 못 씀
+    public boolean acceptsTokenIssuedAt(java.util.Date issuedAt) {
+        if (sessionsValidAfter == null || issuedAt == null) return true;
+        java.time.Instant cut = sessionsValidAfter.atZone(java.time.ZoneId.systemDefault()).toInstant();
+        return !issuedAt.toInstant().isBefore(cut);
     }
 }
