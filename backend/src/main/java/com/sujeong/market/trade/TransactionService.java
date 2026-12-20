@@ -224,6 +224,7 @@ public class TransactionService {
             Map<String, Object> postMap = null;
             if (p != null) {
                 postMap = new LinkedHashMap<>();
+                postMap.put("id", p.getId());
                 postMap.put("title", p.getTitle());
                 postMap.put("thumbnailUrl", p.getImageUrls().isEmpty() ? null : p.getImageUrls().get(0));
                 postMap.put("price", p.getPrice());

@@ -172,6 +172,7 @@ public class ChatController {
             Map<String, Object> partnerMap = null;
             if (partner != null) {
                 partnerMap = new LinkedHashMap<>();
+                partnerMap.put("id", partner.getId());
                 partnerMap.put("nickname", partner.getNickname());
                 partnerMap.put("departmentBadge", departmentBadge(partner));
                 partnerMap.put("profileImageUrl", partner.getProfileImageUrl());
@@ -240,6 +241,7 @@ public class ChatController {
         Map<String, Object> partnerMap = null;
         if (partner != null) {
             partnerMap = new LinkedHashMap<>();
+            partnerMap.put("id", partner.getId());
             partnerMap.put("nickname", partner.getNickname());
             partnerMap.put("departmentBadge", departmentBadge(partner));
             // 약속 확정(거래 생성) 후 "25학번", 온라인 상품은 공개 안 함
@@ -265,6 +267,7 @@ public class ChatController {
         }
 
         Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", room.getId());
         data.put("post", postMap);
         data.put("partner", partnerMap);
         data.put("myRole", myRole);
