@@ -125,7 +125,7 @@ public class AppointmentService {
         Appointment a = appointmentRepository.save(new Appointment(roomId, userId, d, time, placeId));
         List<Outgoing> events = new ArrayList<>();
         events.add(saveMessage(room, userId, "APPOINTMENT", null, a.getId()));
-        notifyPartner(room, userId, "님이 약속을 제안했어요", a);
+        notifyAppointment(room.partnerOf(userId), room, nickname(userId) + "님이 약속을 제안했어요", a);
         return new Result(Map.of("appointment", ChatMessageMapper.toAppointment(a)), events);
     }
 
@@ -172,7 +172,7 @@ public class AppointmentService {
 
                 events.add(update(room, a, userId));
                 events.add(saveMessage(room, null, "SYSTEM", "약속이 확정됐어요.", null));
-                notifyPartner(room, userId, "님이 약속을 수락했어요", a);
+                notifyAppointment(a.getProposedBy(), room, "약속이 확정됐어요", a);
                 result = a;
             }
             case "CHANGE_REQUESTED" -> {
@@ -188,7 +188,7 @@ public class AppointmentService {
 
                 events.add(update(room, a, userId));
                 events.add(saveMessage(room, userId, "APPOINTMENT", null, next.getId()));
-                notifyPartner(room, userId, "님이 약속 변경을 요청했어요", next);
+                notifyAppointment(room.partnerOf(userId), room, nickname(userId) + "님이 약속을 제안했어요", next);
                 result = next;
             }
             case "CANCEL" -> {
@@ -205,7 +205,7 @@ public class AppointmentService {
 
                 events.add(update(room, a, userId));
                 events.add(saveMessage(room, null, "SYSTEM", "약속이 취소됐어요.", null));
-                notifyPartner(room, userId, "님이 약속을 취소했어요", a);
+                notifyAppointment(room.partnerOf(userId), room, nickname(userId) + "님이 약속을 취소했어요", a);
                 result = a;
             }
             default -> throw bad("action은 ACCEPT, CHANGE_REQUESTED, CANCEL 중 하나예요.");
@@ -215,16 +215,15 @@ public class AppointmentService {
     }
 
     // ================= 도우미 =================
-    // 상대에게 약속 알림: "○○님이 약속을 제안했어요" / 내용: '글 제목' · 12월 21일 14:30 · 장소
-    private void notifyPartner(ChatRoom room, Long actorId, String action, Appointment a) {
-        String nickname = userRepository.findById(actorId).map(User::getNickname).orElse("상대");
-        Post post = postRepository.findById(room.getPostId()).orElse(null);
+    // 약속 알림 (본문: 12월 21일 14:30 · 장소). 누르면 채팅방
+    private void notifyAppointment(Long receiverId, ChatRoom room, String title, Appointment a) {
         String place = MetaController.placeName(a.getPlaceId());
-        String content = (post == null ? "" : NotificationService.quote(post.getTitle()) + " · ")
-                + a.getDate().getMonthValue() + "월 " + a.getDate().getDayOfMonth() + "일 " + a.getTime()
-                + (place == null ? "" : " · " + place);
-        notificationService.notify(room.partnerOf(actorId), "APPOINTMENT", nickname + action, content,
-                "CHAT_ROOM", room.getId());
+        String content = NotificationService.day(a.getDate()) + " " + a.getTime() + (place == null ? "" : " · " + place);
+        notificationService.notify(receiverId, "APPOINTMENT", title, content, "CHAT_ROOM", room.getId());
+    }
+
+    private String nickname(Long userId) {
+        return userRepository.findById(userId).map(User::getNickname).orElse("상대");
     }
 
     private Outgoing saveMessage(ChatRoom room, Long senderId, String kind, String content, Long appointmentId) {

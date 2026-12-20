@@ -34,8 +34,8 @@ public class Review {
     @Column(columnDefinition = "TEXT")
     private List<String> goodPoints = new ArrayList<>();   // 좋았던 점 코드 (ReviewPoints)
 
-    @Column(length = 500)
-    private String comment;
+    @Column(length = 1000)
+    private String comment;   // 한마디 (선택, 1000자)
 
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();

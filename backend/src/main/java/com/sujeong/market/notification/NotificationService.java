@@ -66,11 +66,16 @@ public class NotificationService {
         }
     }
 
-    // 알림 제목에 넣을 글 제목: 길면 자르고 작은따옴표로 감쌈
+    // 알림에 넣을 물건 이름: 길면 자르고 큰따옴표로 감쌈 (개발 전달 문서 알림 문구 기준)
     public static String quote(String title) {
-        if (title == null) return "''";
+        if (title == null) return "\"\"";
         String t = title.length() > 20 ? title.substring(0, 20) + "…" : title;
-        return "'" + t + "'";
+        return "\"" + t + "\"";
+    }
+
+    // 12월 20일
+    public static String day(java.time.LocalDate d) {
+        return d.getMonthValue() + "월 " + d.getDayOfMonth() + "일";
     }
 
     // ================= 알림 목록 =================

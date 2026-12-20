@@ -132,10 +132,9 @@ public class ExchangeService {
         List<Outgoing> events = new ArrayList<>();
         events.add(new Outgoing(receivers(room, userId), payload));
 
-        // 글 작성자에게 교환 제안 알림 (누르면 채팅방)
-        notificationService.notify(target.getAuthorId(), "EXCHANGE",
-                NotificationService.quote(target.getTitle()) + " 글에 교환 제안이 왔어요",
-                "제안한 물건: " + (offered != null ? offered.getTitle() : other),
+        // 글 작성자에게: "○○님이 교환을 제안했어요 / 상대 물건 ↔ 내 물건" (누르면 채팅방)
+        notificationService.notify(target.getAuthorId(), "EXCHANGE", me.getNickname() + "님이 교환을 제안했어요",
+                (offered != null ? offered.getTitle() : other) + " ↔ " + target.getTitle(),
                 "CHAT_ROOM", room.getId());
 
         Map<String, Object> data = new LinkedHashMap<>();
