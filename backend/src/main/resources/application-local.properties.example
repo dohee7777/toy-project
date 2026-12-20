@@ -6,5 +6,8 @@ spring.datasource.password=여기에_MySQL_sujeong_계정_비밀번호
 # 만들기: 터미널에서 openssl rand -base64 48
 jwt.secret=
 
+# (선택) 카카오 책 검색 REST API 키. 넣으면 ISBN 검색에 정가까지 나옴. 없으면 Google Books(키 필요 없음)
+# kakao.rest-api-key=
+
 # (배포할 때) 웹에서 API·WebSocket을 부를 수 있는 주소. 쉼표로 구분. 없으면 전부 허용(*)
 # app.allowed-origins=https://example.com
