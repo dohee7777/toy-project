@@ -25,6 +25,7 @@ export type Appointment = {
   status: AppointmentStatus;
   proposedBy: number;
   canceledBy: number | null;
+  cancelRequestedBy?: number | null; // ⭐ 합의 취소 요청한 사람 (BE #49)
 };
 
 export type ExchangeProposal = {
@@ -32,6 +33,12 @@ export type ExchangeProposal = {
   offeredPost: { id: number; title: string; thumbnailUrl: string | null } | null;
   otherItem: string | null;
   status: ProposalStatus;
+  proposedBy?: number;
+};
+
+// 신원 공개 카드 (kind=IDENTITY, BE #49). content 는 비어 있고 두 사람 정보가 옴
+export type IdentityCard = {
+  members: { userId: number; nickname: string | null; departmentBadge: string | null; admissionLabel: string | null }[];
 };
 
 export type ChatMessage = {
@@ -42,6 +49,7 @@ export type ChatMessage = {
   content: string | null;
   appointment: Appointment | null;
   proposal?: ExchangeProposal | null;
+  identity?: IdentityCard | null;
   sentAt: string;
 };
 
@@ -87,6 +95,7 @@ export type ChatRoom = {
     sellerCompleted: boolean;
     partnerCompleted: boolean;
     dueDate: string | null;
+    reviewWritten?: boolean; // 내가 후기를 썼는지 (BE #42)
   } | null;
   // BE 추가: 나눔 글에 신청한 채팅방 수 (2명 이상이면 안내 배너)
   applicantCount?: number;
@@ -125,11 +134,26 @@ export type ChatApi = {
   sendMock?(chatRoomId: number, kind: "TEXT" | "IMAGE", content: string): Promise<void>;
 };
 
+// 서버 응답 보정
+// - 채팅 목록·채팅방 정보의 partner·post 는 탈퇴·삭제 등으로 null 일 수 있음 → 빈 값으로 채워 화면이 멈추지 않게
+// - 채팅방 정보(GET /chat-rooms/{id})에는 id 가 없어서 요청한 id 로 채움 (BE에 추가 요청함)
+const MISSING_PARTNER = { nickname: "알 수 없음", departmentBadge: null, profileImageUrl: null, admissionLabel: null, status: "WITHDRAWN" as const };
+const MISSING_POST = { id: 0, thumbnailUrl: null, title: "삭제된 글", price: null, status: "CLOSED" as const };
+
+function fixSummary(r: ChatRoomSummary): ChatRoomSummary {
+  return { ...r, partner: r.partner ?? MISSING_PARTNER, post: r.post ?? MISSING_POST };
+}
+
+function fixRoom(r: ChatRoom, id: number): ChatRoom {
+  return { ...r, id: r.id ?? id, partner: r.partner ?? MISSING_PARTNER, post: r.post ?? MISSING_POST };
+}
+
 const realChatApi: ChatApi = {
-  getRooms: (cursor) => api.get("/chat-rooms", { cursor, size: 20 }),
+  getRooms: (cursor) =>
+    api.get<Page<ChatRoomSummary>>("/chat-rooms", { cursor, size: 20 }).then((p) => ({ ...p, items: p.items.map(fixSummary) })),
   openRoom: (postId) => api.post("/chat-rooms", { postId }),
   leaveRoom: (id) => api.delete(`/chat-rooms/${id}`),
-  getRoom: (id) => api.get(`/chat-rooms/${id}`),
+  getRoom: (id) => api.get<ChatRoom>(`/chat-rooms/${id}`).then((r) => fixRoom(r, id)),
   getMessages: (id, before, size = 30) => api.get(`/chat-rooms/${id}/messages`, { before, size }),
   markRead: (id, lastMessageId) => api.patch(`/chat-rooms/${id}/read`, { lastMessageId }),
   selectRecipient: (id) => api.post(`/chat-rooms/${id}/select-recipient`),

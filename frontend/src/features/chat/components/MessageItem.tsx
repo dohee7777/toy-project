@@ -30,6 +30,13 @@ type Props = {
 
 const CARD_WIDTH = 248;
 
+// 신원 공개 카드 줄: 서버는 identity.members 로 두 사람 정보를 보냄 (content 는 비어 있음). 예전 목업처럼 content 만 있으면 그대로
+function identityLines(m: ChatMessage): string[] {
+  const members = m.identity?.members ?? [];
+  if (members.length === 0) return m.content ? [m.content] : [];
+  return members.map((p) => [p.nickname ?? "알 수 없음", p.departmentBadge, p.admissionLabel].filter(Boolean).join(" · "));
+}
+
 export function MessageItem({ message: m, myId, postTitle, canAct, busy, onAppointment, onExchange }: Props) {
   const c = useColors();
   const mine = m.senderId != null && m.senderId === myId;
@@ -47,7 +54,11 @@ export function MessageItem({ message: m, myId, postTitle, canAct, busy, onAppoi
       return (
         <View style={[styles.card, styles.left, { backgroundColor: c.bg.brandSubtle }]}>
           <Text style={[typography.body312Bold, { color: c.text.onSecondary }]}>학번 공개</Text>
-          <Text style={[typography.body214Medium, { color: c.text.primary }]}>{m.content}</Text>
+          {identityLines(m).map((line, i) => (
+            <Text key={i} style={[typography.body214Medium, { color: c.text.primary }]}>
+              {line}
+            </Text>
+          ))}
           <Text style={[typography.body312Regular, { color: c.text.secondary }]}>약속이 확정되어 서로의 학번이 공개됐어요</Text>
         </View>
       );

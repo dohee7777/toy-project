@@ -1,6 +1,8 @@
 import { router } from "expo-router";
+import { useEffect } from "react";
 import { Tabs } from "expo-router/js-tabs";
 
+import { chatSocket } from "@/api/chatSocket";
 import { useAuth } from "@/auth/AuthProvider";
 import { TabBar } from "@/components/TabBar";
 import { useToast } from "@/components/ui";
@@ -8,10 +10,14 @@ import { useToast } from "@/components/ui";
 // 탭 순서는 Figma "Tab bar" 컴포넌트 기준: 홈 · 검색 · 글쓰기 · 채팅 · 마이
 // [글쓰기]는 탭으로 바뀌지 않고 글쓰기 화면(/posts/write)을 위에 띄움 (닫으면 보던 탭으로 돌아감)
 // 미인증(재인증 기간이 지난) 계정은 글쓰기 대신 안내 토스트
+// 로그인해 있는 동안 실시간 연결을 열어 둠 (채팅 화면 밖에서도 새 알림·메시지를 받게)
 export default function TabLayout() {
   const { user } = useAuth();
   const toast = useToast();
   const limited = user?.verifyStatus === "UNVERIFIED";
+
+  const signedIn = user != null;
+  useEffect(() => (signedIn ? chatSocket.subscribe(() => {}) : undefined), [signedIn]);
 
   return (
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>

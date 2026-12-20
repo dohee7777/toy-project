@@ -113,6 +113,9 @@ export function NotificationsScreen() {
       case "REVERIFY":
         router.push("/reverify");
         break;
+      case "REVIEW":
+        router.push("/my/profile");
+        break;
     }
   };
 

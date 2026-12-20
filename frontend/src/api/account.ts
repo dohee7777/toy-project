@@ -1,6 +1,6 @@
 // 계정 상태 API (노션 API 명세서 2장 AU-01·AU-02·AU-03)
 // 목업 스위치(src/api/mockFlags.ts)가 account 이면 서버 대신 src/api/mock/account.ts 사용
-// 재인증·졸업 처리 API는 서버에 아직 없음 → 명세 기준으로 작성
+// 재인증·졸업 처리 API는 서버에 열림 (BE #47에서 재인증 상태 전환 추가)
 // 이용 정지 정보(AU-02)는 GET /users/me 의 suspension 을 씀
 
 import type { VerifyStatus } from "./auth";

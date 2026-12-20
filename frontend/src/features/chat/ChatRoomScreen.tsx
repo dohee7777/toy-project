@@ -106,6 +106,17 @@ export function ChatRoomScreen({ id }: { id: number }) {
     };
   }, [id, attempt]);
 
+  const showError = useCallback(
+    (e: unknown, fallback: string) => {
+      const code = e instanceof ApiError ? e.code : null;
+      if (code === "CHAT_DISABLED") toast.show("대화할 수 없는 상대예요");
+      else if (code === "INVALID_STATE") toast.show("이미 처리됐거나 지금은 할 수 없는 요청이에요");
+      else if (code === "REVERIFY_REQUIRED") toast.show("재인증을 마치면 거래할 수 있어요");
+      else toast.show(fallback);
+    },
+    [toast],
+  );
+
   useEffect(
     () =>
       chatSocket.subscribe((e) => {
@@ -118,9 +129,16 @@ export function ChatRoomScreen({ id }: { id: number }) {
             prev.map((m) => (m.appointment?.id === e.appointment.id ? { ...m, appointment: e.appointment } : m)),
           );
           reloadRoom();
+        } else if (e.type === "EXCHANGE_PROPOSAL_UPDATE" && e.chatRoomId === id) {
+          setMessages((prev) => prev.map((m) => (m.proposal?.id === e.proposal.id ? { ...m, proposal: e.proposal } : m)));
+          reloadRoom();
+        } else if (e.type === "ERROR") {
+          // 보낸 메시지가 서버에서 거절됨 (대화 불가·정지·잘못된 내용 등). 방 상태도 바뀌었을 수 있어 다시 불러옴
+          showError(new ApiError(e.code, e.message, 0), e.message || "메시지를 보내지 못했어요");
+          reloadRoom();
         }
       }),
-    [id, merge, reloadRoom],
+    [id, merge, reloadRoom, showError],
   );
 
   // 상대 메시지를 보면 읽음 처리
@@ -157,13 +175,6 @@ export function ChatRoomScreen({ id }: { id: number }) {
     return out.reverse();
   }, [messages]);
 
-  const showError = (e: unknown, fallback: string) => {
-    const code = e instanceof ApiError ? e.code : null;
-    if (code === "CHAT_DISABLED") toast.show("대화할 수 없는 상대예요");
-    else if (code === "INVALID_STATE") toast.show("이미 처리됐거나 지금은 할 수 없는 요청이에요");
-    else if (code === "REVERIFY_REQUIRED") toast.show("재인증을 마치면 거래할 수 있어요");
-    else toast.show(fallback);
-  };
 
   // 버튼 동작 공통: 보내는 동안 다른 버튼 막고, 끝나면 방 정보·최신 메시지 다시 불러옴
   const run = async (fn: () => Promise<void>, fallback: string, done?: string) => {

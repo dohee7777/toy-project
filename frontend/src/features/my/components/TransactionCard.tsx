@@ -51,7 +51,7 @@ export type TransactionAction = "return" | "review";
 
 export function transactionAction(t: Transaction): TransactionAction | null {
   if (t.status === "RENTING" && t.myRole !== "BUYER") return "return";
-  if (t.status === "COMPLETED" || t.status === "RETURNED") return "review";
+  if ((t.status === "COMPLETED" || t.status === "RETURNED") && !t.reviewWritten) return "review";
   return null;
 }
 

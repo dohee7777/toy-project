@@ -90,7 +90,9 @@ export function roomAction(room: ChatRoom): RoomAction {
   if (!room.canSend) return null;
   const tx = room.transaction;
   const status = tx?.status;
-  if (status === "COMPLETED" || status === "RETURNED" || room.post.status === "SOLD" || room.post.status === "DONE") return "review";
+  if (status === "COMPLETED" || status === "RETURNED" || room.post.status === "SOLD" || room.post.status === "DONE") {
+    return tx?.reviewWritten ? null : "review";
+  }
   if (status === "RENTING" || (room.post.status === "RENTING" && room.transactionId)) {
     return room.myRole === "SELLER" ? "return" : null;
   }

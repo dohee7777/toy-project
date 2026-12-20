@@ -246,7 +246,9 @@ export function TimetableScreen() {
             )}
           </Pressable>
           {upload.status === "reading" ? (
-            <Text style={[typography.body312Regular, { color: c.text.tertiary }]}>몇 초 걸릴 수 있어요</Text>
+            <Text style={[typography.body312Regular, { color: c.text.tertiary }]}>
+              {"시간표를 읽는 데 1분 정도 걸릴 수 있어요\n화면을 닫지 말고 잠시만 기다려 주세요"}
+            </Text>
           ) : null}
           {failed ? (
             <Text role="alert" style={[typography.body214Medium, { color: c.text.danger }]}>
