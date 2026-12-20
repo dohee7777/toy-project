@@ -153,6 +153,12 @@ public class MetaController {
         return ApiResponse.ok(Map.<String, Object>of("items", CATEGORIES));
     }
 
+    // 캠퍼스의 거래 장소 목록 (약속 추천에서 사용)
+    public static List<Place> placesOf(String campus) {
+        if (campus == null) return PLACES;
+        return PLACES.stream().filter(p -> p.campus().equals(campus)).toList();
+    }
+
     @GetMapping("/places")
     public ApiResponse<Map<String, Object>> places(
             @RequestParam(required = false) String campus) {

@@ -21,12 +21,14 @@ public class ChatService {
     private final ChatRoomRepository roomRepository;
     private final ChatMessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final ChatMessageMapper mapper;
 
     public ChatService(ChatRoomRepository roomRepository, ChatMessageRepository messageRepository,
-                       UserRepository userRepository) {
+                       UserRepository userRepository, ChatMessageMapper mapper) {
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
+        this.mapper = mapper;
     }
 
     // message: 명세의 메시지 모양, receivers: MESSAGE를 받을 사람
@@ -72,7 +74,7 @@ public class ChatService {
         Long partnerId = room.partnerOf(userId);
         if (!room.hasLeft(partnerId)) receivers.add(partnerId);
 
-        return new SendResult(ChatController.toMessage(m), receivers);
+        return new SendResult(mapper.toMessage(m), receivers);
     }
 
     // ================= 읽음 =================
@@ -97,13 +99,13 @@ public class ChatService {
         return room;
     }
 
-    private static boolean canTalkTo(User u) {
+    static boolean canTalkTo(User u) {
         if (u == null) return false;
         String s = u.getVerifyStatus();
         return !"WITHDRAWN".equals(s) && !"GRADUATED".equals(s) && !"SUSPENDED".equals(s);
     }
 
-    private static void checkCanChat(User me) {
+    static void checkCanChat(User me) {
         switch (me.getVerifyStatus()) {
             case "SUSPENDED" -> throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_SUSPENDED", "이용이 정지된 계정이에요.");
             case "GRADUATED" -> throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_GRADUATED", "졸업한 계정은 채팅할 수 없어요.");

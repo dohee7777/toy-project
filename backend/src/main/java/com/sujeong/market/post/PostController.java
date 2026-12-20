@@ -339,8 +339,7 @@ public class PostController {
             author.put("id", writer.getId());
             author.put("nickname", writer.getNickname());
             author.put("departmentBadge", badge != null ? badge : firstDept);
-            author.put("completedCount", 0);   // TODO: 거래 기능 만들 때 실제 값으로
-        }
+            author.put("completedCount", writer.getCompletedCount());        }
         data.put("author", author);
         data.put("isMine", isMine);
 

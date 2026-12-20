@@ -4,6 +4,7 @@ import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostRepository;
+import com.sujeong.market.trade.TransactionService;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,10 +30,13 @@ public class AccountController {
 
     private final UserRepository userRepository;
     private final PostRepository postRepository;
+    private final TransactionService transactionService;
 
-    public AccountController(UserRepository userRepository, PostRepository postRepository) {
+    public AccountController(UserRepository userRepository, PostRepository postRepository,
+                             TransactionService transactionService) {
         this.userRepository = userRepository;
         this.postRepository = postRepository;
+        this.transactionService = transactionService;
     }
 
     // ================= 졸업했어요 =================
@@ -60,9 +64,13 @@ public class AccountController {
             HttpServletRequest request) {
         User user = currentUser(request);
 
-        if (!confirm && hasActiveTransactions(user)) {
-            throw new ApiException(HttpStatus.CONFLICT, "HAS_ACTIVE_TRANSACTIONS",
-                    "진행 중인 거래가 있어요. 그래도 탈퇴할까요?");
+        // 진행 중 거래(IN_PROGRESS·RENTING)가 있으면 경고. confirm=true로 다시 보내면 탈퇴
+        if (!confirm) {
+            long active = transactionService.activeCount(user.getId());
+            if (active > 0) {
+                throw new ApiException(HttpStatus.CONFLICT, "HAS_ACTIVE_TRANSACTIONS",
+                        "진행 중인 거래가 " + active + "건 있어요.");
+            }
         }
         user.changeVerifyStatus("WITHDRAWN");
         closeActivePosts(user.getId());
@@ -86,10 +94,5 @@ public class AccountController {
                 p.setStatus("CLOSED");
             }
         }
-    }
-
-    // TODO: 거래 기능을 만들 때 진행 중인 거래(IN_PROGRESS·RENTING)가 있는지 확인
-    private boolean hasActiveTransactions(User user) {
-        return false;
     }
 }
