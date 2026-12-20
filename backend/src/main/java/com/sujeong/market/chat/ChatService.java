@@ -1,5 +1,6 @@
 package com.sujeong.market.chat;
 
+import com.sujeong.market.block.BlockRepository;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
@@ -22,13 +23,15 @@ public class ChatService {
     private final ChatMessageRepository messageRepository;
     private final UserRepository userRepository;
     private final ChatMessageMapper mapper;
+    private final BlockRepository blockRepository;
 
     public ChatService(ChatRoomRepository roomRepository, ChatMessageRepository messageRepository,
-                       UserRepository userRepository, ChatMessageMapper mapper) {
+                       UserRepository userRepository, ChatMessageMapper mapper, BlockRepository blockRepository) {
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.mapper = mapper;
+        this.blockRepository = blockRepository;
     }
 
     // message: 명세의 메시지 모양, receivers: MESSAGE를 받을 사람
@@ -50,6 +53,9 @@ public class ChatService {
         User partner = userRepository.findById(room.partnerOf(userId)).orElse(null);
         if (!canTalkTo(partner)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "CHAT_DISABLED", "대화할 수 없는 상대예요.");
+        }
+        if (blockRepository.eitherBlocked(userId, room.partnerOf(userId))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "CHAT_DISABLED", "차단한(또는 나를 차단한) 사용자와는 대화할 수 없어요.");
         }
 
         if ("TEXT".equals(kind)) {

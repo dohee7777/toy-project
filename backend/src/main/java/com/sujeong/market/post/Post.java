@@ -82,6 +82,8 @@ public class Post {
 
     private LocalDate neededDate;        // 구해요: 필요한 날짜
 
+    private LocalDate deadline;          // ⭐ 처분 기한 (내놓아요): 이 날까지 팔아야 함
+
     @Column(nullable = false, length = 20)
     private String status;
 
@@ -161,6 +163,9 @@ public class Post {
 
     public LocalDate getNeededDate() { return neededDate; }
     public void setNeededDate(LocalDate neededDate) { this.neededDate = neededDate; }
+
+    public LocalDate getDeadline() { return deadline; }
+    public void setDeadline(LocalDate deadline) { this.deadline = deadline; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

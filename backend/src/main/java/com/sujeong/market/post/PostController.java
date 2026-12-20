@@ -75,7 +75,17 @@ public class PostController {
                                 List<String> imageUrls, String campus, Boolean isOnline,
                                 Integer placeId, Condition condition, String checkId,
                                 Sell sell, Exchange exchange, Buy buy, Rent rent,
-                                LocalDate neededDate) {}
+                                LocalDate neededDate, LocalDate deadline) {}
+
+    // ⭐ 처분 기한: 내놓아요 글만, 오늘부터 1년 안
+    static void checkDeadline(LocalDate deadline, boolean offer) {
+        if (deadline == null) return;
+        if (!offer) throw bad("처분 기한은 내놓아요 글에만 쓸 수 있어요.");
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        if (deadline.isBefore(today) || deadline.isAfter(today.plusYears(1))) {
+            throw bad("처분 기한은 오늘부터 1년 안으로 골라 주세요.");
+        }
+    }
 
     private static ApiException bad(String message) {
         return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", message);
@@ -149,6 +159,8 @@ public class PostController {
         // 금지 품목 검사 (금지면 PROHIBITED_ITEM, AI 실패면 그냥 등록)
         aiService.checkBeforeCreate(userId, req.checkId(), title, description);
 
+        checkDeadline(req.deadline(), offer);
+
         // ---- 방식별 검증 + 저장 ----
         Long postId;
         Long linkedPostId = null;
@@ -189,6 +201,7 @@ public class PostController {
                     main.setOriginalPrice(req.sell().originalPrice());
                 }
                 main.setWantedTags(wanted);
+                main.setDeadline(req.deadline());
                 postRepository.save(main);
             }
             if (hasRent) {
@@ -202,6 +215,7 @@ public class PostController {
                 rentPost.setRentMaxDuration(rent.maxDuration());
                 rentPost.setRentDurationUnit(rent.durationUnit());
                 rentPost.setWantedTags(new ArrayList<>());
+                rentPost.setDeadline(req.deadline());
                 postRepository.save(rentPost);
             }
             if (main != null && rentPost != null) {
@@ -323,6 +337,7 @@ public class PostController {
         data.put("rent", rent);
         data.put("rentCount", post.getRentCount());
         data.put("neededDate", post.getNeededDate() == null ? null : post.getNeededDate().toString());
+        data.put("deadline", post.getDeadline() == null ? null : post.getDeadline().toString());
 
         data.put("status", post.getStatus());
         data.put("createdAt", PostCardMapper.iso(post.getCreatedAt()));

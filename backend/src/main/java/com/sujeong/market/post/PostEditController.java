@@ -52,7 +52,7 @@ public class PostEditController {
                                 PostController.Condition condition,
                                 PostController.Sell sell, PostController.Exchange exchange,
                                 PostController.Buy buy, PostController.Rent rent,
-                                LocalDate neededDate) {}
+                                LocalDate neededDate, LocalDate deadline, Boolean removeDeadline) {}
 
     private static ApiException bad(String message) {
         return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", message);
@@ -192,6 +192,7 @@ public class PostEditController {
         }
 
         if (req.neededDate() != null && offer) throw bad("필요한 날짜는 구해요 글에만 쓸 수 있어요.");
+        PostController.checkDeadline(req.deadline(), offer);
 
         // ---- 적용: 공통 필드는 연결된 글에도 같이 ----
         Post linked = post.getLinkedPostId() != null
@@ -211,6 +212,9 @@ public class PostEditController {
             p.setPlaceId(finalPlace);
             p.setConditionNote(note);
             p.setConditionBook(new ArrayList<>(book));
+            // ⭐ 처분 기한: 보낸 날짜로 바꿈, removeDeadline=true면 지움 (연결된 글도 같이)
+            if (Boolean.TRUE.equals(req.removeDeadline())) p.setDeadline(null);
+            else if (req.deadline() != null) p.setDeadline(req.deadline());
         }
 
         // 이 글에만 해당하는 값

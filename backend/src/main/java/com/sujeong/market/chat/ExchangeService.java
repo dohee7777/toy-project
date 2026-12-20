@@ -1,5 +1,6 @@
 package com.sujeong.market.chat;
 
+import com.sujeong.market.block.BlockRepository;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.notification.NotificationService;
 import com.sujeong.market.post.Post;
@@ -38,12 +39,13 @@ public class ExchangeService {
     private final PostCardMapper cardMapper;
     private final ChatMessageMapper mapper;
     private final NotificationService notificationService;
+    private final BlockRepository blockRepository;
 
     public ExchangeService(ExchangeProposalRepository proposalRepository, ChatRoomRepository roomRepository,
                            ChatMessageRepository messageRepository, PostRepository postRepository,
                            UserRepository userRepository, TransactionRepository transactionRepository,
                            PostCardMapper cardMapper, ChatMessageMapper mapper,
-                           NotificationService notificationService) {
+                           NotificationService notificationService, BlockRepository blockRepository) {
         this.proposalRepository = proposalRepository;
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
@@ -53,6 +55,7 @@ public class ExchangeService {
         this.cardMapper = cardMapper;
         this.mapper = mapper;
         this.notificationService = notificationService;
+        this.blockRepository = blockRepository;
     }
 
     public record Outgoing(List<Long> receivers, Map<String, Object> payload) {}
@@ -111,6 +114,9 @@ public class ExchangeService {
         User author = userRepository.findById(target.getAuthorId()).orElse(null);
         if (!ChatService.canTalkTo(author)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "CHAT_DISABLED", "대화할 수 없는 상대예요.");
+        }
+        if (blockRepository.eitherBlocked(userId, target.getAuthorId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "CHAT_DISABLED", "차단한(또는 나를 차단한) 사용자와는 대화할 수 없어요.");
         }
 
         ChatRoom room = openRoom(target, userId);
