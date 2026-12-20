@@ -233,6 +233,8 @@ export function ChatRoomScreen({ id }: { id: number }) {
   }
 
   const txId = room.transaction?.id ?? room.transactionId;
+  // 거래가 끝났거나 대여 중이면 약속 카드의 취소·수락 버튼을 숨김 (실서버 확인 12/20)
+  const tradeClosed = room.transaction != null && room.transaction.status !== "IN_PROGRESS";
   // 후기를 쓰고 돌아오면 서버 값이 오기 전에도 [후기 쓰기]를 숨김
   const action = roomAction(room) === "review" && reviewStore.isWritten(txId) ? null : roomAction(room);
   const isRent = !!room.post.methods?.includes("RENT");
@@ -529,7 +531,7 @@ export function ChatRoomScreen({ id }: { id: number }) {
               message={item.message}
               myId={myId}
               postTitle={room.post.title}
-              canAct={room.canSend}
+              canAct={room.canSend && !tradeClosed}
               busy={busy}
               onAppointment={onAppointment}
               onExchange={onExchange}
