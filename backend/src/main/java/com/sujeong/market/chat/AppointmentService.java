@@ -150,7 +150,8 @@ public class AppointmentService {
                 checkPartner(room, userId);
                 Post post = tradablePost(room);
 
-                if (activeTx(room) == null) {
+                boolean firstConfirm = activeTx(room) == null;
+                if (firstConfirm) {
                     Transaction tx = newTx(room, post);
                     // 교환 제안이 수락된 방이면 교환 거래. 제안한 사람이 내놓은 글도 같이 예약 중
                     ExchangeProposal ex = proposalRepository.findByChatRoomIdOrderByIdDesc(room.getId()).stream()
@@ -172,6 +173,10 @@ public class AppointmentService {
 
                 events.add(update(room, a, userId));
                 events.add(saveMessage(room, null, "SYSTEM", "약속이 확정됐어요.", null));
+                // ⭐ 신원 공개 카드: 처음 확정될 때 한 번, 두 사람 학번(입학 연도)·학과 공개. 온라인 거래는 제외
+                if (firstConfirm && !post.isOnline() && !messageRepository.existsByChatRoomIdAndKind(room.getId(), "IDENTITY")) {
+                    events.add(saveMessage(room, null, "IDENTITY", null, null));
+                }
                 notifyAppointment(a.getProposedBy(), room, "약속이 확정됐어요", a);
                 result = a;
             }
@@ -208,7 +213,50 @@ public class AppointmentService {
                 notifyAppointment(room.partnerOf(userId), room, nickname(userId) + "님이 약속을 취소했어요", a);
                 result = a;
             }
-            default -> throw bad("action은 ACCEPT, CHANGE_REQUESTED, CANCEL 중 하나예요.");
+            // ⭐ 합의 취소: 확정된 약속에 취소 요청 → 상대가 수락하면 둘 다 취소 횟수 없이 취소
+            case "CANCEL_REQUEST" -> {
+                if (!"ACCEPTED".equals(a.getStatus())) throw conflict("확정된 약속만 취소를 요청할 수 있어요.");
+                if (a.getCancelRequestedBy() != null) throw conflict("이미 취소 요청 중인 약속이에요.");
+                a.requestCancel(userId);
+                events.add(update(room, a, userId));
+                events.add(saveMessage(room, null, "SYSTEM", nickname(userId) + "님이 약속 취소를 요청했어요.", null));
+                notificationService.notify(room.partnerOf(userId), "APPOINTMENT",
+                        nickname(userId) + "님이 약속 취소를 요청했어요", "수락하면 서로 취소 횟수에 남지 않아요",
+                        "CHAT_ROOM", room.getId());
+                result = a;
+            }
+            case "CANCEL_ACCEPT" -> {
+                Long requester = a.getCancelRequestedBy();
+                if (!"ACCEPTED".equals(a.getStatus()) || requester == null) throw conflict("취소 요청이 없는 약속이에요.");
+                if (requester.equals(userId)) {
+                    throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "상대가 요청한 취소만 수락할 수 있어요.");
+                }
+                a.cancel(requester);
+                Transaction tx = activeTx(room);
+                if (tx != null) {
+                    tx.cancel();
+                    tradePosts.release(tx);   // 취소 횟수는 안 올림
+                }
+                events.add(update(room, a, userId));
+                events.add(saveMessage(room, null, "SYSTEM", "약속이 합의로 취소됐어요.", null));
+                notificationService.notify(requester, "APPOINTMENT", nickname(userId) + "님이 약속 취소에 동의했어요",
+                        "취소 횟수에 남지 않아요", "CHAT_ROOM", room.getId());
+                result = a;
+            }
+            case "CANCEL_REJECT" -> {
+                Long requester = a.getCancelRequestedBy();
+                if (!"ACCEPTED".equals(a.getStatus()) || requester == null) throw conflict("취소 요청이 없는 약속이에요.");
+                if (requester.equals(userId)) {
+                    throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "상대가 요청한 취소만 거절할 수 있어요.");
+                }
+                a.clearCancelRequest();
+                events.add(update(room, a, userId));
+                events.add(saveMessage(room, null, "SYSTEM", "약속 취소 요청이 거절됐어요. 약속은 그대로예요.", null));
+                notificationService.notify(requester, "APPOINTMENT", nickname(userId) + "님이 약속 취소 요청을 거절했어요",
+                        "약속은 그대로예요", "CHAT_ROOM", room.getId());
+                result = a;
+            }
+            default -> throw bad("action은 ACCEPT, CHANGE_REQUESTED, CANCEL, CANCEL_REQUEST, CANCEL_ACCEPT, CANCEL_REJECT 중 하나예요.");
         }
 
         return new Result(Map.of("appointment", ChatMessageMapper.toAppointment(result)), events);

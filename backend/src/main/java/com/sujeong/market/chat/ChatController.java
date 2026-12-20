@@ -332,6 +332,7 @@ public class ChatController {
             case "IMAGE" -> "사진";
             case "APPOINTMENT" -> "약속";
             case "EXCHANGE_PROPOSAL" -> "교환 제안";
+            case "IDENTITY" -> "신원 공개";
             default -> m.getContent();
         };
     }

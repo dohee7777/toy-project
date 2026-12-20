@@ -172,6 +172,8 @@ ngrok http 8080
 | `notification` | 알림 목록·읽음·설정, 시간에 맞춰 보내는 알림(스케줄러) |
 | `review` | 후기 쓰기·받은 후기 |
 | `report` | 신고하기·내 신고 결과·자동 이용 정지 |
+| `block` | ⭐ 차단 |
+| `keyword` | ⭐ 키워드 알림 |
 | `common` | 공통 응답(`ApiResponse`)·예외(`ApiException`, `GlobalExceptionHandler`) |
 
 ## 구현 현황
@@ -189,13 +191,17 @@ ngrok http 8080
 | 교환 제안, 알림(목록·읽음·설정·날짜 알림) | 완료 |
 | ⭐ 후기, ⭐ 신고(3명 신고 시 자동 7일 정지) | 완료 |
 | 매칭 알림(MATCH), 글 상세 연결 대여 글 반납 예정일·작성자 후기 정보 | 완료 |
-| ⭐ 차단, 키워드 알림, 처분 기한, 신원 공개 카드, 합의 취소, 푸시 알림 | 예정 |
+| 개인정보·보안 정리(탈퇴 시 삭제, 재인증 상태 자동 전환, 비밀키·허용 주소 설정) | 완료 |
+| ⭐ 처분 기한(처분 임박 Top 5·기한 알림), 키워드 알림, 차단 | 완료 |
+| ⭐ 합의 취소, 신원 공개 카드 | 완료 |
+| ⭐ 푸시 알림, ISBN 자동 입력, 새 기기 로그인 인증 | 예정 |
+| 위험 문구 감지 | 안 함 (개발 전달 문서 기준) |
 
 ## PR 머지 순서
 
 PR이 이어져 있어서 순서대로 머지함 (머지 후 브랜치 삭제하면 다음 PR 기준이 자동으로 `main`이 됨).
 
-`be/chat-ws` → `be/appointment` → `be/exchange` → `be/notification` → `be/review` → `be/notification-text` → `be/report`(README 포함) → `be/match`
+`be/chat-ws` → `be/appointment` → `be/exchange` → `be/notification` → `be/review` → `be/notification-text` → `be/report`(README 포함) → `be/match` → `be/cleanup` → `be/star-features` → `be/appointment-extras`
 
 `be/ai-connect`(#37)는 main에 머지됨. 마지막 `be/match`는 main을 합친 상태라 신고 PR 다음에 머지.
 
