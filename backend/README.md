@@ -53,6 +53,7 @@ jwt.secret=<영문·숫자 32자 이상 아무 문자열>
 
 - `application.properties`가 이 파일을 자동으로 불러옴(`spring.config.import`). 예시는 `application-local.properties.example`
 - `jwt.secret`: 로그인 토큰 비밀키. 비워 두면 개발용 키를 쓰고 서버 로그에 경고가 뜸. 배포 전엔 꼭 넣기 (`openssl rand -base64 48`로 만들면 편함). 키를 바꾸면 기존 로그인은 모두 풀림
+- 인증 메일(선택): `app.mail.enabled=true`와 Gmail SMTP 설정(`spring.mail.*`, 예시는 `application-local.properties.example`)을 넣으면 `{학번}@sungshin.ac.kr`로 실제 6자리 코드를 보냄. 안 넣으면 개발용 고정 코드 `123456`. 팀 테스트 계정(2025000x)은 실제 메일이 없으니 테스트할 땐 끄고 씀. 보내기 실패하면 `502 EMAIL_SEND_FAILED`
 - `kakao.rest-api-key`(선택): 카카오 책 검색 키. 넣으면 ISBN 검색에 정가까지 나옴. 비워 두면 Google Books를 씀(키 필요 없음, 정가는 없는 경우가 많음)
 - `app.allowed-origins`(선택): 웹에서 API·WebSocket을 부를 수 있는 주소, 쉼표로 구분. 비워 두면 전부 허용(`*`). 폰 앱은 상관없음
 
@@ -197,6 +198,7 @@ ngrok http 8080
 | ⭐ 처분 기한(처분 임박 Top 5·기한 알림), 키워드 알림, 차단 | 완료 |
 | ⭐ 합의 취소, 신원 공개 카드 | 완료 |
 | ⭐ 책 정보 자동 입력 (ISBN·제목 검색) | 완료 |
+| 실제 인증 메일 발송 (Gmail SMTP, 설정으로 켜고 끔) | 완료 |
 | ⭐ 푸시 알림, 새 기기 로그인 인증 | 예정 |
 | 위험 문구 감지 | 안 함 (개발 전달 문서 기준) |
 
@@ -204,7 +206,7 @@ ngrok http 8080
 
 PR이 이어져 있어서 순서대로 머지함 (머지 후 브랜치 삭제하면 다음 PR 기준이 자동으로 `main`이 됨).
 
-`be/chat-ws` → `be/appointment` → `be/exchange` → `be/notification` → `be/review` → `be/notification-text` → `be/report`(README 포함) → `be/match` → `be/cleanup` → `be/star-features` → `be/appointment-extras`
+`be/chat-ws` → `be/appointment` → `be/exchange` → `be/notification` → `be/review` → `be/notification-text` → `be/report`(README 포함) → `be/match` → `be/cleanup` → `be/star-features` → `be/appointment-extras` → `be/email`
 
 `be/ai-connect`(#37)는 main에 머지됨. 마지막 `be/match`는 main을 합친 상태라 신고 PR 다음에 머지.
 
@@ -218,7 +220,6 @@ PR이 이어져 있어서 순서대로 머지함 (머지 후 브랜치 삭제하
 
 ## 알려진 TODO
 
-- 이메일 실제 발송(현재는 개발용 고정 코드). 붙일 때 `EMAIL_SEND_FAILED`(502) 추가
 - 배포할 때 `app.allowed-origins`에 실제 웹 주소 넣기, `jwt.secret` 넣기
 - 신고 처리 상태 변경·정지 해제는 지금 DB에서 직접 함 (관리자 화면 없음)
 
