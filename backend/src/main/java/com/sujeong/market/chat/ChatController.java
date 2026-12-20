@@ -7,6 +7,7 @@ import com.sujeong.market.meta.MetaController;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostCardMapper;
 import com.sujeong.market.post.PostRepository;
+import com.sujeong.market.review.ReviewRepository;
 import com.sujeong.market.trade.Transaction;
 import com.sujeong.market.trade.TransactionRepository;
 import com.sujeong.market.user.User;
@@ -52,11 +53,13 @@ public class ChatController {
     private final AppointmentRepository appointmentRepository;
     private final TransactionRepository transactionRepository;
     private final ChatMessageMapper mapper;
+    private final ReviewRepository reviewRepository;
 
     public ChatController(ChatRoomRepository roomRepository, ChatMessageRepository messageRepository,
                           PostRepository postRepository, UserRepository userRepository,
                           AppointmentRepository appointmentRepository,
-                          TransactionRepository transactionRepository, ChatMessageMapper mapper) {
+                          TransactionRepository transactionRepository, ChatMessageMapper mapper,
+                          ReviewRepository reviewRepository) {
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
         this.postRepository = postRepository;
@@ -64,6 +67,7 @@ public class ChatController {
         this.appointmentRepository = appointmentRepository;
         this.transactionRepository = transactionRepository;
         this.mapper = mapper;
+        this.reviewRepository = reviewRepository;
     }
 
     public record CreateRequest(Long postId) {}
@@ -241,6 +245,7 @@ public class ChatController {
             txMap.put("sellerCompleted", tx.isSellerCompleted());
             txMap.put("partnerCompleted", tx.isPartnerCompleted());
             txMap.put("dueDate", tx.getDueDate() == null ? null : tx.getDueDate().toString());
+            txMap.put("reviewWritten", reviewRepository.existsByTransactionIdAndAuthorId(tx.getId(), me));
         }
 
         Map<String, Object> data = new LinkedHashMap<>();

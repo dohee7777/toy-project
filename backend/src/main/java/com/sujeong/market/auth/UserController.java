@@ -7,6 +7,7 @@ import com.sujeong.market.meta.MetaController;
 import com.sujeong.market.post.PostCardMapper;
 import com.sujeong.market.post.PostLikeRepository;
 import com.sujeong.market.post.PostRepository;
+import com.sujeong.market.review.ReviewRepository;
 import com.sujeong.market.trade.TransactionService;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
@@ -40,16 +41,19 @@ public class UserController {
     private final ReverifyPolicy reverifyPolicy;
     private final FreeTimeRepository freeTimeRepository;
     private final TransactionService transactionService;
+    private final ReviewRepository reviewRepository;
 
     public UserController(UserRepository userRepository, PostRepository postRepository,
                           PostLikeRepository likeRepository, ReverifyPolicy reverifyPolicy,
-                          FreeTimeRepository freeTimeRepository, TransactionService transactionService) {
+                          FreeTimeRepository freeTimeRepository, TransactionService transactionService,
+                          ReviewRepository reviewRepository) {
         this.userRepository = userRepository;
         this.postRepository = postRepository;
         this.likeRepository = likeRepository;
         this.reverifyPolicy = reverifyPolicy;
         this.freeTimeRepository = freeTimeRepository;
         this.transactionService = transactionService;
+        this.reviewRepository = reviewRepository;
     }
 
     // 바뀐 필드만 보냄. 안 보낸(null) 필드는 그대로 둠. profileImageUrl·bio는 ""를 보내면 지워짐.
@@ -149,7 +153,7 @@ public class UserController {
         data.put("lastSeenAt", lastSeen(user));
         data.put("completedCount", user.getCompletedCount());
         data.put("cancelCount", user.getCancelCount());
-        data.put("reviewCount", 0);   // TODO: 후기 기능 만들 때 실제 값으로
+        data.put("reviewCount", reviewRepository.countByTargetId(user.getId()));
         data.put("bio", user.getBio());
         return ApiResponse.ok(data);
     }
@@ -181,7 +185,7 @@ public class UserController {
         data.put("bio", user.getBio());
         data.put("completedCount", user.getCompletedCount());
         data.put("cancelCount", user.getCancelCount());
-        data.put("reviewCount", 0);   // TODO: 후기 기능 만들 때 실제 값으로
+        data.put("reviewCount", reviewRepository.countByTargetId(user.getId()));
         data.put("freeTimeRegistered", freeTimeRepository.existsByUserId(user.getId()));
         data.put("verifyStatus", user.getVerifyStatus());
         data.put("isReverifyPeriod", reverifyPolicy.isPeriod(user));

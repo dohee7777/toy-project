@@ -10,6 +10,8 @@ import com.sujeong.market.notification.NotificationService;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostCardMapper;
 import com.sujeong.market.post.PostRepository;
+import com.sujeong.market.review.Review;
+import com.sujeong.market.review.ReviewRepository;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -41,11 +43,13 @@ public class TransactionService {
     private final ChatMessageMapper mapper;
     private final TradePosts tradePosts;
     private final NotificationService notificationService;
+    private final ReviewRepository reviewRepository;
 
     public TransactionService(TransactionRepository txRepository, PostRepository postRepository,
                               UserRepository userRepository, ChatRoomRepository roomRepository,
                               ChatMessageRepository messageRepository, ChatMessageMapper mapper,
-                              TradePosts tradePosts, NotificationService notificationService) {
+                              TradePosts tradePosts, NotificationService notificationService,
+                              ReviewRepository reviewRepository) {
         this.txRepository = txRepository;
         this.postRepository = postRepository;
         this.userRepository = userRepository;
@@ -54,6 +58,7 @@ public class TransactionService {
         this.mapper = mapper;
         this.tradePosts = tradePosts;
         this.notificationService = notificationService;
+        this.reviewRepository = reviewRepository;
     }
 
     public record Outgoing(List<Long> receivers, Map<String, Object> payload) {}
@@ -194,6 +199,15 @@ public class TransactionService {
         Map<Long, User> users = new HashMap<>();
         for (User u : userRepository.findAllById(partnerIds)) users.put(u.getId(), u);
 
+        // 내가 후기를 쓴 거래
+        Set<Long> reviewed = new HashSet<>();
+        List<Long> pageIds = page.stream().map(Transaction::getId).toList();
+        if (!pageIds.isEmpty()) {
+            for (Review r : reviewRepository.findByAuthorIdAndTransactionIdIn(userId, pageIds)) {
+                reviewed.add(r.getTransactionId());
+            }
+        }
+
         List<Map<String, Object>> items = new ArrayList<>();
         for (Transaction t : page) {
             boolean seller = t.getSellerId().equals(userId);
@@ -229,6 +243,7 @@ public class TransactionService {
             item.put("returnedAt", PostCardMapper.iso(t.getReturnedAt()));
             item.put("dDay", "RENTING".equals(t.getStatus()) && t.getDueDate() != null
                     ? ChronoUnit.DAYS.between(LocalDate.now(SEOUL), t.getDueDate()) : null);
+            item.put("reviewWritten", reviewed.contains(t.getId()));
             items.add(item);
         }
 
