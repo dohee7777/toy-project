@@ -21,3 +21,6 @@ jwt.secret=
 
 # (배포할 때) 웹에서 API·WebSocket을 부를 수 있는 주소. 쉼표로 구분. 없으면 전부 허용(*)
 # app.allowed-origins=https://example.com
+
+# (선택) 푸시 알림(Expo) 끄기. 기본은 켜짐
+# app.push.enabled=false

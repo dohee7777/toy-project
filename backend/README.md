@@ -177,6 +177,7 @@ ngrok http 8080
 | `block` | ⭐ 차단 |
 | `keyword` | ⭐ 키워드 알림 |
 | `book` | ⭐ 책 정보 자동 입력 (ISBN·제목 검색) |
+| `push` | ⭐ 푸시 알림 (Expo) |
 | `common` | 공통 응답(`ApiResponse`)·예외(`ApiException`, `GlobalExceptionHandler`) |
 
 ## 구현 현황
@@ -200,9 +201,17 @@ ngrok http 8080
 | ⭐ 책 정보 자동 입력 (ISBN·제목 검색) | 완료 |
 | 실제 인증 메일 발송 (Gmail SMTP, 설정으로 켜고 끔) | 완료 |
 | ⭐ AI 경고 무시(ignoreProhibited), 신고 결과 알림(REPORT_RESULT) | 완료 |
-| ⭐ 푸시 알림 | 예정 |
+| ⭐ 푸시 알림 (Expo, 알림·채팅) | 완료 |
 | ⭐ 새 기기 로그인 인증 | 안 함 (시연에 필요 없음) |
 | 위험 문구 감지 | 안 함 (개발 전달 문서 기준) |
+
+## 푸시 알림 (Expo)
+
+- 앱이 알림 권한을 받은 뒤 `POST /api/users/me/push-token {token}` (Expo 푸시 토큰 `ExponentPushToken[...]`). 한 사람당 마지막 기기 하나
+- 알림 목록에 들어가는 알림은 전부 푸시로도 감 (알림 설정을 끈 묶음은 둘 다 안 감). data: `{kind:"NOTIFICATION", notificationId, type, targetType, targetId}`
+- 채팅 메시지는 상대가 WebSocket에 접속해 있지 않을 때만 푸시. 제목 = 보낸 사람 닉네임, 내용 = 메시지(사진이면 "사진을 보냈어요"). data: `{kind:"CHAT", chatRoomId, messageId}`. 알림 설정 `chat`을 끄면 안 감
+- 로그아웃·탈퇴하면 토큰 삭제. Expo가 `DeviceNotRegistered`(앱 삭제 등)를 주면 토큰 삭제
+- 끄기: `app.push.enabled=false`
 
 ## 신고 처리 (운영자)
 
