@@ -1,5 +1,6 @@
 package com.sujeong.market.auth;
 
+import com.sujeong.market.push.PushTokenRepository;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
 import com.sujeong.market.user.User;
@@ -22,17 +23,20 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
     private final RevokedTokenStore revokedTokenStore;
+    private final PushTokenRepository pushTokenRepository;
 
     public AuthController(EmailCodeService emailCodeService,
                           UserRepository userRepository,
                           PasswordEncoder passwordEncoder,
                           JwtProvider jwtProvider,
-                          RevokedTokenStore revokedTokenStore) {
+                          RevokedTokenStore revokedTokenStore,
+                          PushTokenRepository pushTokenRepository) {
         this.emailCodeService = emailCodeService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtProvider = jwtProvider;
         this.revokedTokenStore = revokedTokenStore;
+        this.pushTokenRepository = pushTokenRepository;
     }
 
     @PostMapping("/email-code")
@@ -139,11 +143,15 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ApiResponse<Map<String, Object>> logout(@RequestBody Map<String, String> body) {
+    public ApiResponse<Map<String, Object>> logout(@RequestBody Map<String, String> body,
+                                                   jakarta.servlet.http.HttpServletRequest request) {
         String refreshToken = body.get("refreshToken");
         if (refreshToken != null && !refreshToken.isBlank()) {
             revokedTokenStore.revoke(refreshToken);
         }
+        // ⭐ 로그아웃하면 이 기기로 푸시가 안 가게 토큰 삭제
+        Object userId = request.getAttribute(AuthInterceptor.USER_ID);
+        if (userId instanceof Long id) pushTokenRepository.deleteById(id);
         return ApiResponse.ok(Map.of("loggedOut", true));
     }
 

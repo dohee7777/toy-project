@@ -2,6 +2,10 @@ package com.sujeong.market.chat;
 
 import com.sujeong.market.auth.AuthInterceptor;
 import com.sujeong.market.common.ApiException;
+import com.sujeong.market.notification.NotificationService;
+import com.sujeong.market.push.PushService;
+import com.sujeong.market.user.User;
+import com.sujeong.market.user.UserRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -21,10 +25,17 @@ public class ChatSocketHandler extends TextWebSocketHandler {
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
     private final ChatService chatService;
     private final ChatSessionRegistry registry;
+    private final PushService pushService;
+    private final NotificationService notificationService;
+    private final UserRepository userRepository;
 
-    public ChatSocketHandler(ChatService chatService, ChatSessionRegistry registry) {
+    public ChatSocketHandler(ChatService chatService, ChatSessionRegistry registry, PushService pushService,
+                             NotificationService notificationService, UserRepository userRepository) {
         this.chatService = chatService;
         this.registry = registry;
+        this.pushService = pushService;
+        this.notificationService = notificationService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -60,6 +71,7 @@ public class ChatSocketHandler extends TextWebSocketHandler {
                     out.put("type", "MESSAGE");
                     out.put("message", r.message());
                     registry.sendToUsers(r.receivers(), out);
+                    pushChat(userId, r);
                 }
                 case "READ" -> {
                     ChatService.ReadResult r = chatService.read(userId, toLong(in.get("chatRoomId")),
@@ -99,4 +111,26 @@ public class ChatSocketHandler extends TextWebSocketHandler {
     private static String text(Object o) {
         return o instanceof String s ? s : null;
     }
+
+    // ⭐ 채팅 푸시: 상대가 앱을 안 켜고 있으면(WebSocket 접속 없음) 폰으로 알림
+    // 제목은 보낸 사람 닉네임, 내용은 메시지(사진이면 "사진을 보냈어요"). 알림 설정 chat을 끄면 안 보냄
+    private void pushChat(Long senderId, ChatService.SendResult r) {
+        try {
+            Map<String, Object> m = r.message();
+            for (Long to : r.receivers()) {
+                if (to.equals(senderId) || registry.isOnline(to) || !notificationService.chatAllowed(to)) continue;
+                String nickname = userRepository.findById(senderId).map(User::getNickname).orElse("새 메시지");
+                String body = "IMAGE".equals(m.get("kind")) ? "사진을 보냈어요" : String.valueOf(m.get("content"));
+                if (body.length() > 100) body = body.substring(0, 100) + "…";
+                Map<String, Object> data = new LinkedHashMap<>();
+                data.put("kind", "CHAT");
+                data.put("chatRoomId", m.get("chatRoomId"));
+                data.put("messageId", m.get("id"));
+                pushService.send(to, nickname, body, data);
+            }
+        } catch (Exception ignored) {
+            // 푸시 실패는 채팅에 영향 없음
+        }
+    }
+
 }

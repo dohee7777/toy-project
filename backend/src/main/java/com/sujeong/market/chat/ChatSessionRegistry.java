@@ -37,6 +37,12 @@ public class ChatSessionRegistry {
         if (mine.isEmpty()) sessions.remove(userId, mine);
     }
 
+    // 지금 WebSocket으로 접속해 있는지 (채팅 푸시는 접속 안 한 사람에게만)
+    public boolean isOnline(Long userId) {
+        Map<String, WebSocketSession> mine = sessions.get(userId);
+        return mine != null && !mine.isEmpty();
+    }
+
     // 여러 사람에게 보내기 (그 사람의 모든 기기)
     public void sendToUsers(Collection<Long> userIds, Map<String, Object> payload) {
         String json = objectMapper.writeValueAsString(payload);

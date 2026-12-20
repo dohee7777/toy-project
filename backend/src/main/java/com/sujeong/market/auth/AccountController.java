@@ -1,5 +1,6 @@
 package com.sujeong.market.auth;
 
+import com.sujeong.market.push.PushTokenRepository;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.block.BlockRepository;
 import com.sujeong.market.common.ApiResponse;
@@ -43,12 +44,14 @@ public class AccountController {
     private final NotificationSettingRepository notificationSettingRepository;
     private final KeywordRepository keywordRepository;
     private final BlockRepository blockRepository;
+    private final PushTokenRepository pushTokenRepository;
 
     public AccountController(UserRepository userRepository, PostRepository postRepository,
                              TransactionService transactionService, FreeTimeRepository freeTimeRepository,
                              PostLikeRepository likeRepository, NotificationRepository notificationRepository,
                              NotificationSettingRepository notificationSettingRepository,
-                             KeywordRepository keywordRepository, BlockRepository blockRepository) {
+                             KeywordRepository keywordRepository, BlockRepository blockRepository,
+                             PushTokenRepository pushTokenRepository) {
         this.userRepository = userRepository;
         this.postRepository = postRepository;
         this.transactionService = transactionService;
@@ -58,6 +61,7 @@ public class AccountController {
         this.notificationSettingRepository = notificationSettingRepository;
         this.keywordRepository = keywordRepository;
         this.blockRepository = blockRepository;
+        this.pushTokenRepository = pushTokenRepository;
     }
 
     // ================= 졸업했어요 =================
@@ -106,6 +110,7 @@ public class AccountController {
         notificationSettingRepository.findById(user.getId()).ifPresent(notificationSettingRepository::delete);
         keywordRepository.deleteByUserId(user.getId());
         blockRepository.deleteByBlockerId(user.getId());
+        pushTokenRepository.findById(user.getId()).ifPresent(pushTokenRepository::delete);
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("withdrawn", true);

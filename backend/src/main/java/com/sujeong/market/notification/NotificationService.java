@@ -3,6 +3,7 @@ package com.sujeong.market.notification;
 import com.sujeong.market.chat.ChatSessionRegistry;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.post.PostCardMapper;
+import com.sujeong.market.push.PushService;
 import com.sujeong.market.user.User;
 import com.sujeong.market.user.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -29,13 +30,16 @@ public class NotificationService {
     private final NotificationSettingRepository settingRepository;
     private final UserRepository userRepository;
     private final ChatSessionRegistry registry;
+    private final PushService pushService;
 
     public NotificationService(NotificationRepository repository, NotificationSettingRepository settingRepository,
-                               UserRepository userRepository, ChatSessionRegistry registry) {
+                               UserRepository userRepository, ChatSessionRegistry registry,
+                               PushService pushService) {
         this.repository = repository;
         this.settingRepository = settingRepository;
         this.userRepository = userRepository;
         this.registry = registry;
+        this.pushService = pushService;
     }
 
     public record Settings(Boolean chat, Boolean match, Boolean keyword, Boolean trade) {}
@@ -54,16 +58,33 @@ public class NotificationService {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", "NOTIFICATION");
         payload.put("notification", toMap(n));
+
+        // ⭐ 푸시: 누르면 이동할 곳을 data로 같이 보냄 (알림 목록과 같은 값)
+        Map<String, Object> pushData = new LinkedHashMap<>();
+        pushData.put("kind", "NOTIFICATION");
+        pushData.put("notificationId", n.getId());
+        pushData.put("type", type);
+        pushData.put("targetType", targetType);
+        pushData.put("targetId", targetId);
+
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
                     registry.sendToUsers(List.of(userId), payload);
+                    pushService.send(userId, title, content, pushData);
                 }
             });
         } else {
             registry.sendToUsers(List.of(userId), payload);
+            pushService.send(userId, title, content, pushData);
         }
+    }
+
+    // 채팅 푸시를 보내도 되는지 (알림 설정 chat)
+    public boolean chatAllowed(Long userId) {
+        NotificationSetting s = settingRepository.findById(userId).orElse(null);
+        return s == null || s.isChat();
     }
 
     // 알림에 넣을 물건 이름: 길면 자르고 큰따옴표로 감쌈 (개발 전달 문서 알림 문구 기준)
