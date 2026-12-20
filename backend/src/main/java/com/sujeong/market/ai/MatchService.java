@@ -1,5 +1,6 @@
 package com.sujeong.market.ai;
 
+import com.sujeong.market.keyword.KeywordService;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostRepository;
 import com.sujeong.market.post.PostSavedEvent;
@@ -31,13 +32,16 @@ public class MatchService {
     private final AiClient aiClient;
     private final PostRepository postRepository;
     private final MatchNotifier notifier;
+    private final KeywordService keywordService;
     private final double threshold;
 
     // 같은 글의 알림 계산이 동시에 두 번 돌지 않게 (글 id별 잠금)
     private final Map<Long, Object> locks = new ConcurrentHashMap<>();
 
     public MatchService(AiService aiService, AiClient aiClient, PostRepository postRepository, MatchNotifier notifier,
+                        KeywordService keywordService,
                         @Value("${matching.threshold:0.90}") double threshold) {
+        this.keywordService = keywordService;
         this.aiService = aiService;
         this.aiClient = aiClient;
         this.postRepository = postRepository;
@@ -86,7 +90,7 @@ public class MatchService {
         }
     }
 
-    // ================= 글 등록·수정 직후 (응답과 따로) =================
+    // ================= 글 등록·수정 직후 (응답과 따로): 매칭·교환·키워드 알림 =================
     @Async
     @TransactionalEventListener(fallbackExecution = true)
     public void onPostSaved(PostSavedEvent event) {
@@ -96,6 +100,7 @@ public class MatchService {
                 if (post == null || !TRADABLE.contains(post.getStatus())) continue;
                 notifyMatches(id, find(post).posts());
                 notifier.sendExchangeMatches(id);
+                keywordService.notifyNewPost(id);   // ⭐ 키워드 알림 (AI 없이 글자로)
             } catch (Exception e) {
                 log.warn("매칭 알림 실패: postId={} {}", id, e.getMessage());
             }

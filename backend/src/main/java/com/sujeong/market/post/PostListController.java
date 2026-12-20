@@ -1,6 +1,8 @@
 package com.sujeong.market.post;
 
 import com.sujeong.market.auth.AuthInterceptor;
+import com.sujeong.market.block.Block;
+import com.sujeong.market.block.BlockRepository;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
 import com.sujeong.market.meta.MetaController;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -27,12 +30,14 @@ public class PostListController {
     private final PostRepository postRepository;
     private final UserRepository userRepository;
     private final PostCardMapper cardMapper;
+    private final BlockRepository blockRepository;
 
     public PostListController(PostRepository postRepository, UserRepository userRepository,
-                              PostCardMapper cardMapper) {
+                              PostCardMapper cardMapper, BlockRepository blockRepository) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.cardMapper = cardMapper;
+        this.blockRepository = blockRepository;
     }
 
     private static ApiException bad(String message) {
@@ -54,6 +59,7 @@ public class PostListController {
             @RequestParam(defaultValue = "false") boolean hideReserved,
             @RequestParam(required = false) List<String> bookCondition,
             @RequestParam(defaultValue = "latest") String sort,
+            @RequestParam(required = false) Integer deadlineWithin,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "20") int size,
@@ -67,9 +73,13 @@ public class PostListController {
         if (campus != null && !"SUJEONG".equals(campus) && !"UNJEONG".equals(campus)) {
             throw bad("campus가 올바르지 않아요.");
         }
-        if (!"latest".equals(sort) && !"price".equals(sort)) {
+        if (!"latest".equals(sort) && !"price".equals(sort) && !"deadline".equals(sort)) {
             throw bad("sort가 올바르지 않아요.");
         }
+        if (deadlineWithin != null && (deadlineWithin < 0 || deadlineWithin > 365)) {
+            throw bad("deadlineWithin이 올바르지 않아요.");
+        }
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
         if (size < 1) size = 1;
         if (size > 50) size = 50;
 
@@ -95,18 +105,27 @@ public class PostListController {
             }
         }
         String keyword = (q == null) ? "" : q.trim().toLowerCase();
+        // ⭐ 내가 차단한 사람의 글은 안 보임
+        java.util.Set<Long> blocked = new java.util.HashSet<>();
+        for (Block b : blockRepository.findByBlockerIdOrderByIdDesc(userId)) blocked.add(b.getBlockedId());
 
         Comparator<Post> latest = Comparator
                 .comparing((Post p) -> p.getBumpedAt() != null ? p.getBumpedAt() : p.getCreatedAt())
                 .reversed()
                 .thenComparing(Post::getId, Comparator.reverseOrder());
+        // ⭐ 처분 기한 임박순: 기한이 가까운 글부터, 기한이 없거나 지난 글은 뒤로
+        Comparator<Post> byDeadline = Comparator
+                .comparing((Post p) -> p.getDeadline() == null || p.getDeadline().isBefore(today) ? null : p.getDeadline(),
+                        Comparator.nullsLast(Comparator.<LocalDate>naturalOrder()))
+                .thenComparing(latest);
         Comparator<Post> order = "price".equals(sort)
                 ? Comparator.comparing(Post::getPrice, Comparator.nullsLast(Comparator.<Integer>naturalOrder()))
                 .thenComparing(latest)
-                : latest;
+                : "deadline".equals(sort) ? byDeadline : latest;
 
         List<Post> filtered = all.stream()
                 .filter(p -> !"CLOSED".equals(p.getStatus()))
+                .filter(p -> !blocked.contains(p.getAuthorId()))
                 .filter(p -> direction == null || direction.equals(p.getDirection()))
                 .filter(p -> methods == null || methods.isEmpty()
                         || p.getMethods().stream().anyMatch(methods::contains))
@@ -123,6 +142,10 @@ public class PostListController {
                 .filter(p -> bookCondition == null || bookCondition.isEmpty()
                         || p.getConditionBook().containsAll(bookCondition))
                 .filter(p -> keyword.isEmpty() || matchesKeyword(p, keyword))
+                // ⭐ 처분 임박: 기한이 오늘부터 n일 안이고 아직 거래가 안 끝난 글만
+                .filter(p -> deadlineWithin == null || (p.getDeadline() != null
+                        && !p.getDeadline().isBefore(today) && !p.getDeadline().isAfter(today.plusDays(deadlineWithin))
+                        && !"SOLD".equals(p.getStatus()) && !"DONE".equals(p.getStatus())))
                 .sorted(order)
                 .toList();
 

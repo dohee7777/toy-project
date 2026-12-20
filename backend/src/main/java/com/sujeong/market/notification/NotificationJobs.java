@@ -35,7 +35,7 @@ import java.util.Set;
 
 // 시간에 맞춰 보내는 알림 (문구는 개발 전달 문서 '알림 목록' 기준)
 // - 약속 1시간 전: 5분마다 확인
-// - 반납일 하루 전·반납일 지남, 새 학기 시간표, 재인증(시작·마감 7일 전·전날·이용 제한): 매일 오전 9시 + 서버 켤 때
+// - 반납일 하루 전·반납일 지남, 처분 기한 3일 전, 새 학기 시간표, 재인증(시작·마감 7일 전·전날·이용 제한): 매일 오전 9시 + 서버 켤 때
 // 같은 알림은 다시 보내지 않음. 알림 저장은 NotificationService.notify가 각각 트랜잭션으로 처리
 @Configuration
 @EnableScheduling
@@ -88,6 +88,7 @@ public class NotificationJobs {
         LocalDate today = LocalDate.now(SEOUL);
         try {
             returnDue(today);
+            deadlineSoon(today);
             semesterTimetable(today);
             reverify(today);
         } catch (Exception e) {
@@ -148,6 +149,17 @@ public class NotificationJobs {
                             targetType, targetId, today);
                 }
             }
+        }
+    }
+
+    // ================= ⭐ 처분 기한 3일 전 (글 작성자) =================
+    // ""{물건}" 처분 기한이 3일 남았어요 / 끌올하거나 가격을 조정해 보세요". 누르면 그 글
+    public void deadlineSoon(LocalDate today) {
+        for (Post p : postRepository.findAll()) {
+            if (p.getDeadline() == null || !today.plusDays(3).equals(p.getDeadline())) continue;
+            if (!List.of("ON_SALE", "AVAILABLE", "RESERVED").contains(p.getStatus())) continue;
+            send(p.getAuthorId(), "DEADLINE", NotificationService.quote(p.getTitle()) + " 처분 기한이 3일 남았어요",
+                    "끌올하거나 가격을 조정해 보세요", "POST", p.getId(), today);
         }
     }
 

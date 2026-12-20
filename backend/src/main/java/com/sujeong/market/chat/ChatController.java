@@ -1,6 +1,7 @@
 package com.sujeong.market.chat;
 
 import com.sujeong.market.auth.AuthInterceptor;
+import com.sujeong.market.block.BlockRepository;
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
 import com.sujeong.market.meta.MetaController;
@@ -56,12 +57,14 @@ public class ChatController {
     private final ChatMessageMapper mapper;
     private final ReviewRepository reviewRepository;
     private final NotificationService notificationService;
+    private final BlockRepository blockRepository;
 
     public ChatController(ChatRoomRepository roomRepository, ChatMessageRepository messageRepository,
                           PostRepository postRepository, UserRepository userRepository,
                           AppointmentRepository appointmentRepository,
                           TransactionRepository transactionRepository, ChatMessageMapper mapper,
-                          ReviewRepository reviewRepository, NotificationService notificationService) {
+                          ReviewRepository reviewRepository, NotificationService notificationService,
+                          BlockRepository blockRepository) {
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
         this.postRepository = postRepository;
@@ -71,6 +74,7 @@ public class ChatController {
         this.mapper = mapper;
         this.reviewRepository = reviewRepository;
         this.notificationService = notificationService;
+        this.blockRepository = blockRepository;
     }
 
     public record CreateRequest(Long postId) {}
@@ -87,6 +91,9 @@ public class ChatController {
         Post post = postRepository.findById(req.postId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "글을 찾을 수 없어요."));
         if (post.getAuthorId().equals(me.getId())) throw bad("내 글에는 채팅할 수 없어요.");
+        if (blockRepository.eitherBlocked(me.getId(), post.getAuthorId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "CHAT_DISABLED", "차단한(또는 나를 차단한) 사용자와는 대화할 수 없어요.");
+        }
 
         // 이미 방이 있으면 같은 방을 돌려줌 (나갔던 방이면 다시 들어옴)
         Optional<ChatRoom> existing = roomRepository.findByPostIdAndPartnerId(post.getId(), me.getId());
@@ -265,7 +272,8 @@ public class ChatController {
         data.put("transaction", txMap);
         data.put("transactionId", tx == null ? null : tx.getId());
         data.put("applicantCount", post != null && isGiveaway(post) ? roomRepository.countByPostId(post.getId()) : 0);
-        data.put("canSend", ChatService.canTalkTo(partner));
+        data.put("canSend", ChatService.canTalkTo(partner)
+                && (partner == null || !blockRepository.eitherBlocked(me, partner.getId())));
         return ApiResponse.ok(data);
     }
 

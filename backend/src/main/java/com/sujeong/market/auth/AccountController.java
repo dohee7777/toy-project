@@ -1,7 +1,9 @@
 package com.sujeong.market.auth;
 
 import com.sujeong.market.common.ApiException;
+import com.sujeong.market.block.BlockRepository;
 import com.sujeong.market.common.ApiResponse;
+import com.sujeong.market.keyword.KeywordRepository;
 import com.sujeong.market.freetime.FreeTimeRepository;
 import com.sujeong.market.notification.NotificationRepository;
 import com.sujeong.market.notification.NotificationSettingRepository;
@@ -39,11 +41,14 @@ public class AccountController {
     private final PostLikeRepository likeRepository;
     private final NotificationRepository notificationRepository;
     private final NotificationSettingRepository notificationSettingRepository;
+    private final KeywordRepository keywordRepository;
+    private final BlockRepository blockRepository;
 
     public AccountController(UserRepository userRepository, PostRepository postRepository,
                              TransactionService transactionService, FreeTimeRepository freeTimeRepository,
                              PostLikeRepository likeRepository, NotificationRepository notificationRepository,
-                             NotificationSettingRepository notificationSettingRepository) {
+                             NotificationSettingRepository notificationSettingRepository,
+                             KeywordRepository keywordRepository, BlockRepository blockRepository) {
         this.userRepository = userRepository;
         this.postRepository = postRepository;
         this.transactionService = transactionService;
@@ -51,6 +56,8 @@ public class AccountController {
         this.likeRepository = likeRepository;
         this.notificationRepository = notificationRepository;
         this.notificationSettingRepository = notificationSettingRepository;
+        this.keywordRepository = keywordRepository;
+        this.blockRepository = blockRepository;
     }
 
     // ================= 졸업했어요 =================
@@ -97,6 +104,8 @@ public class AccountController {
         likeRepository.deleteByUserId(user.getId());
         notificationRepository.deleteByUserId(user.getId());
         notificationSettingRepository.findById(user.getId()).ifPresent(notificationSettingRepository::delete);
+        keywordRepository.deleteByUserId(user.getId());
+        blockRepository.deleteByBlockerId(user.getId());
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("withdrawn", true);
