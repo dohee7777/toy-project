@@ -182,7 +182,7 @@ export function MyScreen() {
             <View style={styles.statRow}>
               <Stat label="거래 완료" value={me.completedCount} highlight />
               <View style={[styles.statDivider, { backgroundColor: c.border.divider }]} />
-              <Stat label="받은 후기" value={me.reviewCount ?? 0} />
+              <Stat label="받은 후기" value={me.reviewCount ?? 0} onPress={() => go("/my/reviews")} />
               <Stat label="약속 취소" value={me.cancelCount} />
             </View>
           </View>
@@ -223,13 +223,30 @@ export function MyScreen() {
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
+// onPress 가 있으면 눌러서 이동 (받은 후기 → MY-06)
+function Stat({
+  label,
+  value,
+  highlight,
+  onPress,
+}: {
+  label: string;
+  value: number;
+  highlight?: boolean;
+  onPress?: () => void;
+}) {
   const c = useColors();
   return (
-    <View style={styles.stat} accessibilityLabel={`${label} ${value}`}>
+    <Pressable
+      role={onPress ? "button" : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
+      accessibilityLabel={`${label} ${value}`}
+    >
       <Text style={[typography.body214Regular, { color: c.text.secondary }]}>{label}</Text>
       <Text style={[typography.title20Bold, { color: highlight ? c.text.onSecondary : c.text.primary }]}>{value}</Text>
-    </View>
+    </Pressable>
   );
 }
 

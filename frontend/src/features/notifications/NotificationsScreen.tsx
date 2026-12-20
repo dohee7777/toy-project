@@ -9,6 +9,7 @@ import { AppBar, EmptyState, Spinner } from "@/components/ui";
 import { radius, space, typography } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
 
+import { notificationHref } from "./notificationTarget";
 import { isToday, NOTIFICATION_KIND, relativeTimeLabel } from "./format";
 
 // NT-01 알림 (Figma 1:5932, 알림 없음 1:6128, 알림 항목 1:681)
@@ -93,30 +94,8 @@ export function NotificationsScreen() {
       notificationsApi.markRead(n.id).catch(() => {});
     }
 
-    const id = n.targetId != null ? String(n.targetId) : null;
-    switch (n.targetType) {
-      case "POST":
-        if (id) router.push({ pathname: "/posts/[id]", params: { id } });
-        break;
-      case "CHAT_ROOM":
-        if (id) router.push({ pathname: "/chats/[id]", params: { id } });
-        break;
-      case "TIMETABLE":
-        router.push("/timetable");
-        break;
-      case "TRANSACTION":
-        // 반납일 알림은 대여 탭으로
-        router.push(
-          n.type === "RETURN_DUE" ? { pathname: "/my/transactions", params: { tab: "RENT" } } : "/my/transactions",
-        );
-        break;
-      case "REVERIFY":
-        router.push("/reverify");
-        break;
-      case "REVIEW":
-        router.push("/my/profile");
-        break;
-    }
+    const href = notificationHref(n);
+    if (href) router.push(href);
   };
 
   let body;

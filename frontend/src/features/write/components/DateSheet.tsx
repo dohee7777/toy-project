@@ -10,7 +10,7 @@ import { useColors } from "@/theme/useColors";
 import { monthDay } from "../../posts/format";
 import { toDateString } from "../form";
 
-// 날짜 고르기 (Figma WR-01A · 처분 기한 선택 1:4649 모양). 구해요 글의 "필요한 날짜"에 사용
+// 날짜 고르기 (Figma WR-01A · 처분 기한 선택 1:4649). 구해요 글의 "필요한 날짜", 내놓아요 글의 처분 기한(maxDays 365)에 사용
 // 달력: 일요일 빨강, 오늘 이전은 흐리게·못 고름, 고른 날은 보라 원(36). 아래 [날짜 없음] + [n월 n일까지]
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -19,21 +19,32 @@ type Props = {
   title: string;
   value: string | null;
   clearLabel: string;
+  // 오늘부터 고를 수 있는 최대 일수 (처분 기한은 1년)
+  maxDays?: number;
   onClose: () => void;
   onSelect: (date: string | null) => void;
 };
 
-export function DateSheet({ visible, title, value, clearLabel, onClose, onSelect }: Props) {
+export function DateSheet({ visible, title, value, clearLabel, maxDays, onClose, onSelect }: Props) {
   return (
     <BottomSheet visible={visible} onClose={onClose} title={title}>
-      <Body key={String(visible)} value={value} clearLabel={clearLabel} onClose={onClose} onSelect={onSelect} />
+      <Body
+        key={String(visible)}
+        value={value}
+        clearLabel={clearLabel}
+        maxDays={maxDays}
+        onClose={onClose}
+        onSelect={onSelect}
+      />
     </BottomSheet>
   );
 }
 
-function Body({ value, clearLabel, onClose, onSelect }: Omit<Props, "visible" | "title">) {
+function Body({ value, clearLabel, maxDays, onClose, onSelect }: Omit<Props, "visible" | "title">) {
   const c = useColors();
-  const today = toDateString(new Date());
+  const now = new Date();
+  const today = toDateString(now);
+  const last = maxDays != null ? toDateString(new Date(now.getFullYear(), now.getMonth(), now.getDate() + maxDays)) : null;
   const start = value ? new Date(`${value}T00:00:00`) : new Date();
   const [month, setMonth] = useState({ y: start.getFullYear(), m: start.getMonth() });
   const [picked, setPicked] = useState<string | null>(value);
@@ -42,7 +53,6 @@ function Body({ value, clearLabel, onClose, onSelect }: Omit<Props, "visible" | 
   const days = new Date(month.y, month.m + 1, 0).getDate();
   const cells: (number | null)[] = [...Array(first.getDay()).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
-  const now = new Date();
   const canGoPrev = month.y > now.getFullYear() || (month.y === now.getFullYear() && month.m > now.getMonth());
 
   const move = (delta: number) => {
@@ -73,7 +83,7 @@ function Body({ value, clearLabel, onClose, onSelect }: Omit<Props, "visible" | 
         {cells.map((d, i) => {
           if (d == null) return <View key={`e${i}`} style={styles.cell} />;
           const date = toDateString(new Date(month.y, month.m, d));
-          const past = date < today;
+          const past = date < today || (last != null && date > last);
           const selected = date === picked;
           const sunday = i % 7 === 0;
           return (
@@ -109,7 +119,9 @@ function Body({ value, clearLabel, onClose, onSelect }: Omit<Props, "visible" | 
         })}
       </View>
 
-      <Text style={[typography.body312Regular, { color: c.text.tertiary }]}>오늘 이전 날짜는 고를 수 없어요</Text>
+      <Text style={[typography.body312Regular, { color: c.text.tertiary }]}>
+        {last ? "오늘부터 1년 안의 날짜만 고를 수 있어요" : "오늘 이전 날짜는 고를 수 없어요"}
+      </Text>
       <View style={styles.actions}>
         <Button
           variant="secondary"

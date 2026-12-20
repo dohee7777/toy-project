@@ -59,30 +59,31 @@ type Seed = {
   link?: number; // 연결 글의 seeds 순번 (판매 ↔ 대여)
   due?: string; // 연결 글이 대여 중일 때 반납 예정일
   needed?: string; // 구해요 필요한 날짜
+  dl?: number; // ⭐ 처분 기한 (오늘부터 n일 뒤)
 };
 
 // 위에서부터 최신 글
 const seeds: Seed[] = [
-  { title: "공학용 계산기", methods: ["SELL", "EXCHANGE"], price: 15000, original: 30000, category: "ELECTRONICS", tags: ["컴퓨터공학과", "공학수학"], note: "사용감 적음 · 기능 이상 없음", wanted: ["자료구조", "C언어"], place: "도서관 앞", link: 2 },
-  { title: "캘리그라피 펜 세트", methods: ["SELL"], price: 0, category: "LIVING", mine: true },
+  { title: "공학용 계산기", dl: 1, methods: ["SELL", "EXCHANGE"], price: 15000, original: 30000, category: "ELECTRONICS", tags: ["컴퓨터공학과", "공학수학"], note: "사용감 적음 · 기능 이상 없음", wanted: ["자료구조", "C언어"], place: "도서관 앞", link: 2 },
+  { title: "캘리그라피 펜 세트", dl: 3, methods: ["SELL"], price: 0, category: "LIVING", mine: true },
   { title: "공학용 계산기 빌려드려요", methods: ["RENT"], price: 1000, category: "ELECTRONICS", rent: [1, 7], status: "RENTING", tags: ["공학용계산기"], link: 0, due: "2026-12-10" },
   { title: "자료구조 교재 (OOO 교수님 수업)", methods: ["SELL", "EXCHANGE"], price: 12000, category: "BOOK", status: "RESERVED", campus: "UNJEONG", tags: ["자료구조", "전공책"], book: ["NO_NAME", "NO_DAMAGE"], wanted: ["C언어"] },
   { title: "전자레인지 나눔해요", methods: ["SELL"], price: 0, category: "LIVING", note: "작동 잘 됨 · 겉면 긁힘 조금", place: "기숙사 1동 앞" },
   { title: "학사모 대여", methods: ["RENT"], price: 0, category: "CLOTHES", rent: [1, 7], tags: ["졸업"], note: "세탁 후 보관 · 얼룩 없음", place: "학생회관 1층" },
-  { title: "공학용 계산기 (fx-570)", methods: ["SELL"], price: 10000, category: "ELECTRONICS", campus: "UNJEONG", tags: ["공학용계산기"] },
+  { title: "공학용 계산기 (fx-570)", dl: 6, methods: ["SELL"], price: 10000, category: "ELECTRONICS", campus: "UNJEONG", tags: ["공학용계산기"] },
   { title: "자료구조 교재 구해요", direction: "REQUEST", methods: ["BUY", "RENT"], price: 10000, category: "BOOK", status: "OPEN", tags: ["자료구조"], desc: "시험 기간에만 쓰면 돼서 대여도 괜찮아요", needed: "2026-12-10" },
   { title: "과잠 M 사이즈", methods: ["SELL", "EXCHANGE"], price: 30000, category: "CLOTHES", dept: "경영학과" },
-  { title: "미술 도구 세트", methods: ["SELL"], price: 0, category: "ETC", campus: "UNJEONG" },
+  { title: "미술 도구 세트", dl: 8, methods: ["SELL"], price: 0, category: "ETC", campus: "UNJEONG" },
   { title: "노트북 거치대", methods: ["SELL"], price: 8000, original: 20000, category: "ELECTRONICS", status: "SOLD", note: "사용감 적음 · 기능 이상 없음" },
   { title: "C언어 입문 교재", methods: ["SELL"], price: 8000, category: "BOOK", tags: ["C언어", "전공책"], book: ["NO_UNDERLINE", "NO_NOTES"], mine: true },
   { title: "보조배터리 빌려요", direction: "REQUEST", methods: ["RENT"], price: 500, category: "ELECTRONICS", status: "OPEN", rent: [1, 2] },
-  { title: "기숙사 전기포트", methods: ["SELL"], price: 5000, category: "LIVING", dept: "경영학과" },
+  { title: "기숙사 전기포트", dl: 9, methods: ["SELL"], price: 5000, category: "LIVING", dept: "경영학과" },
   { title: "어도비 정품 공유 계정 아님, 폰트 파일", methods: ["SELL"], price: 3000, category: "ONLINE", online: true, desc: "구매 후 파일로 보내드려요" },
   { title: "빔 프로젝터 대여", methods: ["RENT"], price: 3000, category: "ELECTRONICS", rent: [1, 3], status: "RENTING", mine: true },
   { title: "경영학원론 교재", methods: ["SELL"], price: 9000, category: "BOOK", dept: "경영학과", book: ["CLEAN_COVER"] },
   { title: "원룸 행거", methods: ["SELL"], price: 0, category: "LIVING", campus: "UNJEONG" },
   { title: "통계학 교재 구해요", direction: "REQUEST", methods: ["BUY", "RENT"], price: null, category: "BOOK", status: "OPEN", rent: [7, 30] },
-  { title: "미니 냉장고", methods: ["SELL"], price: 40000, category: "LIVING" },
+  { title: "미니 냉장고", dl: 4, methods: ["SELL"], price: 40000, category: "LIVING" },
   { title: "보드게임 대여", methods: ["RENT"], price: 2000, category: "ETC", rent: [1, 2] },
   { title: "자료구조 필기 노트", methods: ["SELL"], price: 2000, category: "BOOK", tags: ["자료구조"] },
   { title: "아이패드 펜슬 1세대", methods: ["SELL", "EXCHANGE"], price: 50000, category: "ELECTRONICS" },
@@ -95,6 +96,11 @@ const seeds: Seed[] = [
 
 const HOUR = 60 * 60 * 1000;
 const now = Date.now();
+const pad2 = (n: number) => String(n).padStart(2, "0");
+function dayFromNow(n: number) {
+  const d = new Date(now + n * 24 * HOUR);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
 
 // 목업 가입 계정 20250001 (mock/auth.ts) 의 id·닉네임
 const MY_ID = 1;
@@ -129,6 +135,7 @@ const posts: PostCard[] = seeds.map((s, i) => {
       : { id: 7 + (a % 4), nickname: `수정${120 + (a % 4)}`, departmentBadge: s.dept ?? "컴퓨터공학과" },
     bumpedAt: i === 3 ? new Date(now - 20 * 60 * 1000).toISOString() : null,
     createdAt: created,
+    deadline: s.dl != null ? dayFromNow(s.dl) : null,
   };
 });
 
@@ -173,9 +180,20 @@ function filter(q: PostQuery) {
 export const mockPostsApi: PostsApi = {
   async getPosts(query) {
     await wait();
-    const list = filter(query).sort((a, b) =>
-      query.sort === "price" ? (a.price ?? 0) - (b.price ?? 0) : sortTime(b) - sortTime(a),
-    );
+    const today = dayFromNow(0);
+    const until = query.deadlineWithin != null ? dayFromNow(query.deadlineWithin) : null;
+    const live = (p: PostCard) => (p.deadline && p.deadline >= today ? p.deadline : null);
+    const list = filter(query)
+      .filter((p) => !until || (live(p) && p.deadline! <= until && !DONE.includes(p.status) && p.status !== "RESERVED"))
+      .sort((a, b) => {
+        if (query.sort === "price") return (a.price ?? 0) - (b.price ?? 0);
+        if (query.sort === "deadline") {
+          const da = live(a) ?? "9999";
+          const db = live(b) ?? "9999";
+          if (da !== db) return da < db ? -1 : 1;
+        }
+        return sortTime(b) - sortTime(a);
+      });
     const start = Number(query.cursor ?? 0);
     const size = query.size ?? 20;
     const items = list.slice(start, start + size);
@@ -244,12 +262,14 @@ export const mockPostsApi: PostsApi = {
 
   async createPost(body) {
     await wait(700);
-    checkProhibited(body.title, body.description);
+    const ignored = !!body.ignoreProhibited && !!findProhibited(`${body.title} ${body.description}`);
+    if (!body.ignoreProhibited) checkProhibited(body.title, body.description);
     const offer = body.direction === "OFFER";
     const hasRent = body.methods.includes("RENT");
     const main = offer ? body.methods.filter((m) => m !== "RENT") : body.methods;
     // 내놓아요에서 판매·교환과 대여를 같이 고르면 대여 글이 따로 생기고 서로 연결됨
     const first = addPost(body, main.length > 0 ? main : ["RENT"]);
+    if (ignored) first.aiWarningIgnored = true;
     let linked: PostCard | null = null;
     if (offer && hasRent && main.length > 0) {
       linked = addPost(body, ["RENT"]);
@@ -348,6 +368,7 @@ function addPost(body: CreatePostRequest, methods: Method[]): PostCard {
     author: MY_AUTHOR,
     bumpedAt: null,
     createdAt: now,
+    deadline: offer ? (body.deadline ?? null) : null,
   };
   posts.unshift(card);
   bookConditions.set(id, body.condition?.book ?? []);
@@ -428,6 +449,8 @@ function applyUpdate(card: PostCard, body: UpdatePostRequest, own: boolean) {
     bookConditions.set(card.id, body.condition.book);
   }
   if (body.neededDate !== undefined) next.neededDate = body.neededDate;
+  if (body.removeDeadline) card.deadline = null;
+  else if (body.deadline !== undefined && card.direction === "OFFER") card.deadline = body.deadline;
   if (own) {
     if (body.sell && card.methods.includes("SELL")) {
       next.price = card.price = body.sell.price;
@@ -539,6 +562,8 @@ function toDetail(p: PostCard): PostDetail {
     const linkedCard = custom.linkedPost ? posts.find((x) => x.id === custom.linkedPost!.id) : undefined;
     return {
       ...custom,
+      deadline: p.deadline ?? null,
+      aiWarningIgnored: p.aiWarningIgnored ?? false,
       status: p.status,
       bumpedAt: p.bumpedAt,
       likeCount: p.likeCount,
@@ -589,6 +614,7 @@ function toDetail(p: PostCard): PostDetail {
         : null,
     rentCount: isRent || linkedCard?.methods.includes("RENT") ? 3 : 0,
     neededDate: s.needed ?? null,
+    deadline: p.deadline ?? null,
     status: p.status,
     createdAt: p.createdAt,
     bumpedAt: p.bumpedAt,
@@ -634,6 +660,11 @@ export const MOCK_MY_ID = MY_ID;
 // 작성자 글 (최신순). 마감 글 포함
 export function mockPostsOf(authorId: number) {
   return posts.filter((p) => p.author.id === authorId).sort((a, b) => sortTime(b) - sortTime(a));
+}
+
+// 키워드 알림 글 등 (mock/extras.ts 에서 사용). 마감·삭제 글 제외, 최신순
+export function mockAllPosts() {
+  return posts.filter((p) => p.status !== "CLOSED").sort((a, b) => sortTime(b) - sortTime(a));
 }
 
 // 찜한 글 (목업은 찜한 순서를 따로 기억하지 않아서 최신 글 순)

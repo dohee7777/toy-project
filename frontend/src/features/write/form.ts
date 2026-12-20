@@ -45,6 +45,8 @@ export type WriteForm = {
   rentPrice: string;
   buyPrice: string;
   neededDate: string | null;
+  // ⭐ 처분 기한 (내놓아요만, 오늘~1년). 수정에서 지우면 removeDeadline 으로 보냄
+  deadline: string | null;
   isOnline: boolean;
   campus: Campus;
   placeId: number | null;
@@ -70,6 +72,7 @@ export function emptyForm(campus: Campus, direction: Direction = "OFFER", tags: 
     rentPrice: "",
     buyPrice: "",
     neededDate: null,
+    deadline: null,
     isOnline: false,
     campus,
     placeId: null,
@@ -101,6 +104,7 @@ export function formFromDetail(d: PostDetail): WriteForm {
     rentPrice: offer ? toText(rent?.price) : toText(rent?.desiredPrice),
     buyPrice: d.methods.includes("BUY") ? toText(d.price !== rent?.desiredPrice || rent == null ? d.price : null) : "",
     neededDate: d.neededDate ?? null,
+    deadline: offer ? (d.deadline ?? null) : null,
     isOnline: d.isOnline,
     campus: d.campus,
     placeId: d.place?.id ?? null,
@@ -198,12 +202,19 @@ export function toCreateRequest(f: WriteForm, imageUrls: string[], checkId: stri
     ...commonFields(f, imageUrls),
     checkId,
     ...methodFields(f),
+    ...(f.direction === "OFFER" && f.deadline ? { deadline: f.deadline } : {}),
   };
 }
 
 // 수정은 direction·methods 를 빼고 보냄 (같은 값을 다시 보내도 서버는 그대로 저장)
-export function toUpdateRequest(f: WriteForm, imageUrls: string[]): UpdatePostRequest {
-  return { ...commonFields(f, imageUrls), ...methodFields(f) };
+// 처분 기한: 있으면 새 값, 원래 있던 기한을 지웠으면 removeDeadline
+export function toUpdateRequest(f: WriteForm, imageUrls: string[], hadDeadline = false): UpdatePostRequest {
+  const offer = f.direction === "OFFER";
+  return {
+    ...commonFields(f, imageUrls),
+    ...methodFields(f),
+    ...(offer && f.deadline ? { deadline: f.deadline } : offer && hadDeadline ? { removeDeadline: true } : {}),
+  };
 }
 
 // 나가기 확인용: 처음 값과 달라졌는지

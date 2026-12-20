@@ -96,9 +96,17 @@ function RootNavigator() {
           <Stack.Screen name="my/likes" />
           <Stack.Screen name="my/recent" />
           <Stack.Screen name="my/settings" />
+          <Stack.Screen name="my/reviews" />
+          <Stack.Screen name="my/blocks" />
+          <Stack.Screen name="my/keywords" />
+          <Stack.Screen name="users/[id]" />
+          <Stack.Screen name="report" />
+          <Stack.Screen name="reports/index" />
+          <Stack.Screen name="reports/[id]" />
         </Stack.Protected>
         <Stack.Protected guard={active || graduated}>
           <Stack.Screen name="my/transactions" />
+          <Stack.Screen name="reviews/write" />
         </Stack.Protected>
         <Stack.Protected guard={active || suspended}>
           <Stack.Screen name="my/inquiry" />
@@ -126,7 +134,7 @@ function RootNavigator() {
 // 막힌 화면이 빠질 때 Stack 이 고르는 화면이 정해져 있지 않아서 직접 이동
 const ALLOWED: Record<string, string[]> = {
   "/account/suspended": ["account", "my/inquiry", "terms"],
-  "/account/graduated": ["account", "my/transactions", "terms"],
+  "/account/graduated": ["account", "my/transactions", "reviews", "terms"],
 };
 
 function AccountRedirect({

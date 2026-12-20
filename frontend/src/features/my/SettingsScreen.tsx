@@ -114,6 +114,8 @@ export function SettingsScreen() {
           </View>
         ))}
 
+        <ListRow label="키워드 알림 관리" onPress={() => router.push("/my/keywords")} />
+
         <Section title="계정" />
         <ListRow
           label="학교 메일 재인증"
@@ -121,6 +123,8 @@ export function SettingsScreen() {
           onPress={() => router.push("/reverify")}
         />
         <ListRow label="공강 시간 관리" onPress={() => router.push("/timetable")} />
+        <ListRow label="차단 목록" onPress={() => router.push("/my/blocks")} />
+        <ListRow label="내 신고 내역" onPress={() => router.push("/reports")} />
 
         <Section title="기타" />
         <ListRow label="문의하기" onPress={() => router.push("/my/inquiry")} />

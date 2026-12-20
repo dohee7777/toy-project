@@ -20,9 +20,16 @@ export type NotificationType =
   | "DEADLINE"
   | "REPORT_RESULT";
 
-// 누르면 이동할 화면. TIMETABLE·REVERIFY·REVIEW 는 targetId 없음(null)
-// REVIEW: 후기 받음 알림(BE #43). 받은 후기 화면(⭐ MY-06)이 없어서 내 프로필로 보냄
-export type NotificationTargetType = "POST" | "CHAT_ROOM" | "TRANSACTION" | "TIMETABLE" | "REVERIFY" | "REVIEW";
+// 누르면 이동할 화면 (features/notifications/notificationTarget.ts). TIMETABLE·REVERIFY·REVIEW 는 targetId 없음(null)
+// REVIEW: 후기 받음 알림(BE #43) → MY-06 받은 후기 / REPORT: 신고 결과 알림(BE #51), targetId = 신고 id → RP-02
+export type NotificationTargetType =
+  | "POST"
+  | "CHAT_ROOM"
+  | "TRANSACTION"
+  | "TIMETABLE"
+  | "REVERIFY"
+  | "REVIEW"
+  | "REPORT";
 
 export type AppNotification = {
   id: number;
@@ -41,12 +48,15 @@ export type NotificationsApi = {
   getList(cursor: string | null, size?: number): Promise<NotificationPage>;
   markRead(id: number): Promise<unknown>;
   markAllRead(): Promise<unknown>;
+  // ⭐ 푸시 토큰 등록 (BE #52). Expo 푸시 토큰(ExponentPushToken[...])만, 한 사람당 마지막 기기 하나
+  registerPushToken(token: string): Promise<unknown>;
 };
 
 const realNotificationsApi: NotificationsApi = {
   getList: (cursor, size = 20) => api.get("/notifications", { cursor: cursor ?? undefined, size }),
   markRead: (id) => api.patch(`/notifications/${id}/read`),
   markAllRead: () => api.patch("/notifications/read-all"),
+  registerPushToken: (token) => api.post("/users/me/push-token", { token }),
 };
 
 export const notificationsApi: NotificationsApi = isMock("notifications") ? mockNotificationsApi : realNotificationsApi;

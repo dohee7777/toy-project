@@ -1,7 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/auth/AuthProvider";
@@ -10,6 +10,7 @@ import { postsApi, type BookCondition, type Direction, type Method, type PostDet
 import { isRemoteImage, uploadImages } from "@/api/upload";
 import CalendarIcon from "@/assets/icons/calendar.svg";
 import DownIcon from "@/assets/icons/down.svg";
+import RightIcon from "@/assets/icons/right.svg";
 import SearchIcon from "@/assets/icons/search.svg";
 import {
   AppBar,
@@ -32,6 +33,7 @@ import { CATEGORY_NAME, METHOD_LABEL, monthDay } from "../posts/format";
 import { notifyPostEdited, patchPost } from "../posts/postStore";
 import { CategorySheet } from "./components/CategorySheet";
 import { ChipInput, SuggestChip } from "./components/ChipInput";
+import { BookSheet } from "./components/BookSheet";
 import { DateSheet } from "./components/DateSheet";
 import { PhotoRow } from "./components/PhotoRow";
 import { PlaceSheet } from "./components/PlaceSheet";
@@ -66,7 +68,9 @@ import { prohibitedMessage, useAiSuggest } from "./useAiSuggest";
 // - 필수가 다 차면 [등록하기]가 켜짐. 빈 칸이 있는 채로 누르면 해당 칸을 오류로 표시하고 그 위치로 스크롤
 // - 사진은 [등록하기]를 누를 때 한꺼번에 Cloudinary에 올림. 실패하면 다이얼로그 + 다시 시도 (작성 내용 유지)
 // - 사진 고르기는 폰 기본 선택창 (명세 11장: "사진 선택은 폰 기본 선택창")
-// - 시안에 있지만 아직 서버에 없는 값은 빼 둠: 처분 기한(⭐ deadline), ISBN 검색(⭐), 태그 검색(태그 목록 API 없음 → 직접 입력)
+// - ⭐ 처분 기한(내놓아요만), 교재·도서면 책 정보 찾기(ISBN·제목 → 제목·원가 채움)
+// - 금지 품목이면 [그래도 등록] → 같은 checkId + ignoreProhibited:true 로 다시 등록 (⭐ AI 경고 무시, BE #51)
+// - 태그 검색은 태그 목록 API가 없어 직접 입력
 // 글 수정은 글 방향·거래 방식을 바꿀 수 없음 (PATCH /posts/{id} 규칙)
 
 const BOOK_CONDITIONS: { code: BookCondition; label: string }[] = [
@@ -145,7 +149,7 @@ function Form({ initial, editId, onClose }: FormProps) {
   const isEdit = editId != null;
   const [form, setForm] = useState(initial);
   const [showErrors, setShowErrors] = useState(false);
-  const [sheet, setSheet] = useState<null | "photo" | "category" | "rent" | "place" | "date">(null);
+  const [sheet, setSheet] = useState<null | "photo" | "category" | "rent" | "place" | "date" | "deadline" | "book">(null);
   const [dialog, setDialog] = useState<null | "upload" | "prohibited" | "leave">(null);
   const [prohibitedText, setProhibitedText] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<null | "upload" | "save">(null);
@@ -222,7 +226,7 @@ function Form({ initial, editId, onClose }: FormProps) {
     if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - space.s16), animated: true });
   };
 
-  const submit = async () => {
+  const submit = async (ignoreProhibited = false) => {
     if (submitting) return;
     if (!complete) {
       setShowErrors(true);
@@ -243,13 +247,16 @@ function Form({ initial, editId, onClose }: FormProps) {
     setSubmitting("save");
     try {
       if (isEdit) {
-        await postsApi.updatePost(editId, toUpdateRequest(form, urls));
+        await postsApi.updatePost(editId, toUpdateRequest(form, urls, initial.deadline != null));
         await refreshCard(editId);
         notifyPostEdited(editId);
         toast.show("글을 수정했어요");
         onClose();
       } else {
-        const res = await postsApi.createPost(toCreateRequest(form, urls, ai.checkId));
+        const res = await postsApi.createPost({
+          ...toCreateRequest(form, urls, ai.checkId),
+          ...(ignoreProhibited ? { ignoreProhibited: true } : {}),
+        });
         router.replace({
           pathname: "/posts/write-done",
           params: {
@@ -381,6 +388,16 @@ function Form({ initial, editId, onClose }: FormProps) {
           </View>
           {form.category === "BOOK" ? (
             <View style={[styles.box, { backgroundColor: c.bg.subtle }]}>
+              <Pressable
+                role="button"
+                accessibilityLabel="책 정보 찾기"
+                onPress={() => setSheet("book")}
+                style={({ pressed }) => [styles.bookFind, { borderColor: c.border.default, backgroundColor: c.bg.default }, pressed && { opacity: 0.6 }]}
+              >
+                <SearchIcon width={20} height={20} color={c.icon.brand} />
+                <Text style={[typography.body214Medium, styles.flex, { color: c.text.primary }]}>책 제목·ISBN으로 정보 채우기</Text>
+                <RightIcon width={20} height={20} color={c.icon.secondary} />
+              </Pressable>
               <Text style={[typography.body214Medium, { color: c.text.secondary }]}>책 상태 (선택)</Text>
               <View style={styles.chips}>
                 {BOOK_CONDITIONS.map((b) => (
@@ -516,6 +533,19 @@ function Form({ initial, editId, onClose }: FormProps) {
           </View>
         ) : null}
 
+        {/* 내놓아요: 처분 기한 (⭐ 선택) */}
+        {offer ? (
+          <View style={styles.group8}>
+            <SelectField
+              placeholder="처분 기한 (선택)"
+              value={form.deadline ? `${monthDay(form.deadline)}까지 처분` : null}
+              icon={<CalendarIcon width={20} height={20} color={c.icon.default} />}
+              onPress={() => setSheet("deadline")}
+            />
+            <Helper text="기한이 가까워지면 홈 '처분 임박'에 보여요" inset />
+          </View>
+        ) : null}
+
         {/* 온라인 · 거래 장소 */}
         <View style={styles.group8}>
           {offer ? (
@@ -550,7 +580,7 @@ function Form({ initial, editId, onClose }: FormProps) {
           label={submitting ? (isEdit ? "수정하는 중…" : "등록하는 중…") : isEdit ? "수정 완료" : "등록하기"}
           looksDisabled={!complete}
           disabled={!!submitting}
-          onPress={submit}
+          onPress={() => submit()}
           fullWidth
         />
       </View>
@@ -596,6 +626,27 @@ function Form({ initial, editId, onClose }: FormProps) {
         onSelect={(p) => setForm((f) => ({ ...f, campus: p.campus, placeId: p.id, placeName: p.name }))}
       />
       <DateSheet
+        visible={sheet === "deadline"}
+        title="처분 기한"
+        value={form.deadline}
+        clearLabel="기한 없음"
+        maxDays={365}
+        onClose={() => setSheet(null)}
+        onSelect={(d) => set("deadline", d)}
+      />
+      <BookSheet
+        visible={sheet === "book"}
+        onClose={() => setSheet(null)}
+        onSelect={(b) => {
+          setForm((f) => ({
+            ...f,
+            title: b.title.slice(0, TITLE_MAX),
+            originalPrice: b.price != null ? String(b.price) : f.originalPrice,
+          }));
+          notify(b.price != null && offer && has("SELL") ? "제목과 원가를 채웠어요" : "제목을 채웠어요");
+        }}
+      />
+      <DateSheet
         visible={sheet === "date"}
         title="필요한 날짜"
         value={form.neededDate}
@@ -618,8 +669,22 @@ function Form({ initial, editId, onClose }: FormProps) {
       />
       <Dialog
         visible={dialog === "prohibited"}
-        title="등록할 수 없는 물건이에요"
-        body={`${prohibitedText ?? "교내 거래 금지 품목이에요"}\n내용을 고쳐 주세요`}
+        title={isEdit ? "등록할 수 없는 물건이에요" : "금지 품목일 수 있어요"}
+        body={
+          isEdit
+            ? `${prohibitedText ?? "교내 거래 금지 품목이에요"}\n내용을 고쳐 주세요`
+            : `${prohibitedText ?? "교내 거래 금지 품목이에요"}\n그래도 올리면 글에 "AI 경고 무시"가 표시돼요`
+        }
+        cancelLabel={isEdit ? undefined : "그래도 등록"}
+        onCancel={() => setDialog(null)}
+        onSecondaryPress={
+          isEdit
+            ? undefined
+            : () => {
+                setDialog(null);
+                submit(true);
+              }
+        }
         confirmLabel="수정하기"
         onConfirm={() => {
           setDialog(null);
@@ -720,6 +785,15 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   toggleRow: { flexDirection: "row", alignItems: "center", gap: space.s12, minHeight: 44 },
   divider: { height: 1 },
+  bookFind: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.s8,
+    paddingHorizontal: space.s12,
+    minHeight: 44,
+    borderRadius: radius.r12,
+    borderWidth: 1,
+  },
   inset: { paddingLeft: space.s14 },
   cta: { paddingTop: space.s12, paddingHorizontal: space.s24 },
   overlay: { backgroundColor: "rgba(21, 18, 31, 0.4)", alignItems: "center", justifyContent: "center" },

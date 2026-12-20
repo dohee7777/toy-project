@@ -8,12 +8,14 @@ import { useAuth } from "@/auth/AuthProvider";
 import { tokenStorage } from "@/auth/tokenStorage";
 import { CheckRow, Input } from "@/components/ui";
 import { AuthFormLayout } from "@/features/auth/components/AuthFormLayout";
+import { authFlow } from "@/features/auth/flowStore";
 import { isStudentId, onlyDigits } from "@/features/auth/validation";
 import { space, typography } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
 
 // LG-01 로그인 (Figma 1:967 · 입력 완료 1:1184)
 // [자동 로그인]을 끄면 리프레시 토큰을 기기에 저장하지 않음 (앱을 다시 켜면 로그아웃 상태)
+// ⭐ 새 기기면 서버가 NEW_DEVICE_VERIFICATION_REQUIRED + 메일 코드 → ON-03 코드 화면(mode=device)으로 (BE #53)
 export default function LoginScreen() {
   const c = useColors();
   const { signIn } = useAuth();
@@ -44,7 +46,10 @@ export default function LoginScreen() {
       await signIn({ accessToken, refreshToken }, { user, remember });
     } catch (e) {
       setSubmitting(false);
-      if (e instanceof ApiError && e.code === "LOGIN_FAILED") setError("학번 또는 비밀번호가 맞지 않아요");
+      if (e instanceof ApiError && e.code === "NEW_DEVICE_VERIFICATION_REQUIRED") {
+        authFlow.startDeviceLogin(studentId, password, remember);
+        router.push({ pathname: "/verify-code", params: { mode: "device" } });
+      } else if (e instanceof ApiError && e.code === "LOGIN_FAILED") setError("학번 또는 비밀번호가 맞지 않아요");
       else setError(e instanceof ApiError ? e.message : "잠시 후 다시 시도해 주세요");
     }
   };

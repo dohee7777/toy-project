@@ -12,6 +12,8 @@ type FlowState = {
   resetToken: string | null;
   // ON-08 약관 동의. ON-09 [동의하기]에서도 바뀜
   agreed: Record<TermId, boolean>;
+  // 새 기기 로그인 인증(LG-01): 코드 다시 받기(=다시 로그인)와 로그인 유지 값. 메모리에만 두고 끝나면 지움
+  deviceLogin: { password: string; remember: boolean } | null;
 };
 
 const noAgreement: Record<TermId, boolean> = {
@@ -21,7 +23,13 @@ const noAgreement: Record<TermId, boolean> = {
   account: false,
 };
 
-let state: FlowState = { studentId: "", verifiedToken: null, resetToken: null, agreed: noAgreement };
+let state: FlowState = {
+  studentId: "",
+  verifiedToken: null,
+  resetToken: null,
+  agreed: noAgreement,
+  deviceLogin: null,
+};
 const listeners = new Set<() => void>();
 
 function update(patch: Partial<FlowState>) {
@@ -37,6 +45,9 @@ export const authFlow = {
   setVerifiedToken: (verifiedToken: string) => update({ verifiedToken }),
   setResetToken: (resetToken: string) => update({ resetToken }),
   setAgreed: (agreed: Record<TermId, boolean>) => update({ agreed }),
+  startDeviceLogin: (studentId: string, password: string, remember: boolean) =>
+    update({ studentId, deviceLogin: { password, remember } }),
+  endDeviceLogin: () => update({ deviceLogin: null }),
   agree: (id: TermId) => update({ agreed: { ...state.agreed, [id]: true } }),
   clear: () => update({ studentId: "", verifiedToken: null, resetToken: null, agreed: noAgreement }),
 };

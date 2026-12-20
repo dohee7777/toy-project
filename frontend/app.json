@@ -36,6 +36,12 @@
       "expo-font",
       "expo-secure-store",
       [
+        "expo-notifications",
+        {
+          "color": "#6C3CF5"
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "글에 올릴 사진을 고르려면 사진 접근을 허용해 주세요",

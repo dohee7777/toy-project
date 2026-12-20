@@ -207,7 +207,23 @@ export const mockMyApi: MyApi = {
 
   async getUser(id) {
     await wait(300);
-    if (id !== MOCK_MY_ID) throw new ApiError("NOT_FOUND", "사용자를 찾을 수 없어요.", 404);
+    if (id !== MOCK_MY_ID) {
+      // 다른 사람(PF-01): 글 목업의 작성자 정보로 만듦
+      const author = mockPostsOf(id)[0]?.author;
+      if (!author) throw new ApiError("NOT_FOUND", "사용자를 찾을 수 없어요.", 404);
+      return {
+        id,
+        profileImageUrl: null,
+        nickname: author.nickname,
+        departments: [author.departmentBadge],
+        campus: "SUJEONG",
+        lastSeenAt: new Date(now - 3 * 60 * 60 * 1000).toISOString(),
+        completedCount: 5 + (id % 3),
+        cancelCount: 0,
+        reviewCount: 3,
+        bio: "",
+      };
+    }
     const info = toMyInfo();
     const profile: UserProfile = {
       id: info.id,

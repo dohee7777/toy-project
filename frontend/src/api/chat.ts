@@ -113,6 +113,10 @@ export type AppointmentSuggestions = {
 export type AppointmentAction =
   | { action: "ACCEPT" }
   | { action: "CANCEL" }
+  // ⭐ 합의 취소: 확정된 약속에 요청 → 상대가 수락·거절 (BE #49)
+  | { action: "CANCEL_REQUEST" }
+  | { action: "CANCEL_ACCEPT" }
+  | { action: "CANCEL_REJECT" }
   | { action: "CHANGE_REQUESTED"; date: string; time: string; placeId: number };
 
 export type ChatApi = {

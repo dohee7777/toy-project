@@ -19,7 +19,8 @@ export type PostStatus =
   | "SOLD"
   | "DONE"
   | "CLOSED";
-export type PostSort = "latest" | "price";
+// deadline: 처분 기한 가까운 순 (⭐, 기한 없거나 지난 글은 뒤)
+export type PostSort = "latest" | "price" | "deadline";
 
 export type DurationUnit = "DAY" | "HOUR";
 export type RentPeriod = { min: number; max: number; unit: DurationUnit };
@@ -45,6 +46,8 @@ export type PostCard = {
   author: { id: number; nickname: string; departmentBadge: string };
   bumpedAt: string | null;
   createdAt: string;
+  deadline?: string | null; // ⭐ 처분 기한 "2026-12-24"
+  aiWarningIgnored?: boolean; // ⭐ AI 금지 품목 경고를 무시하고 올린 글 (BE #51)
 };
 
 export type PostQuery = {
@@ -60,6 +63,8 @@ export type PostQuery = {
   hideReserved?: boolean;
   bookCondition?: BookCondition[];
   sort?: PostSort;
+  // ⭐ 오늘~n일 안 처분 기한 글만 (거래 끝난 글 제외). 홈 Top 5: sort=deadline&deadlineWithin=10&size=5
+  deadlineWithin?: number;
   q?: string;
   cursor?: string | null;
   size?: number;
@@ -98,6 +103,8 @@ export type PostDetail = {
   } | null;
   rentCount: number;
   neededDate?: string | null;
+  deadline?: string | null; // ⭐ 처분 기한
+  aiWarningIgnored?: boolean; // ⭐ AI 경고 무시 (BE #51)
   status: PostStatus;
   createdAt: string;
   bumpedAt: string | null;
@@ -149,10 +156,14 @@ export type CreatePostRequest = {
   buy?: { desiredPrice?: number | null };
   rent?: RentInput;
   neededDate?: string | null;
+  deadline?: string | null; // ⭐ 처분 기한 (내놓아요만, 오늘~1년)
+  ignoreProhibited?: boolean; // ⭐ 금지 품목 경고를 무시하고 등록 (BE #51)
 };
 
-// 바뀐 필드만 보냄. direction·methods 는 수정 불가
-export type UpdatePostRequest = Partial<Omit<CreatePostRequest, "direction" | "methods" | "checkId">>;
+// 바뀐 필드만 보냄. direction·methods 는 수정 불가. removeDeadline=true 면 처분 기한 지움
+export type UpdatePostRequest = Partial<Omit<CreatePostRequest, "direction" | "methods" | "checkId" | "ignoreProhibited">> & {
+  removeDeadline?: boolean;
+};
 
 export type CreatePostResult = { postId: number; linkedPostId: number | null };
 

@@ -10,11 +10,15 @@ import { useColors } from "@/theme/useColors";
 
 import { clockLabel, dateLabel } from "../format";
 
+// 약속 카드 버튼. CANCEL_REQUEST·CANCEL_ACCEPT·CANCEL_REJECT 는 ⭐ 합의 취소 (서로 취소 횟수에 안 남음)
+export type AppointmentCardAction = "ACCEPT" | "CHANGE" | "CANCEL" | "CANCEL_REQUEST" | "CANCEL_ACCEPT" | "CANCEL_REJECT";
+
 // CH-02 채팅방 메시지 한 줄 (Figma 1:5203 외 상태별 변형)
 // - 텍스트: 상대는 왼쪽 회색(bg.subtle), 나는 오른쪽 보라(action.primary)
 // - 사진: 180 정사각형, 모서리 12
 // - 시스템: 가운데 회색 알약
 // - 약속 카드(소프트 블루): 보낸 사람 쪽 정렬. 받은 제안 아래에 [변경 요청]·[수락하기], 확정된 약속 아래에 [약속 취소](밑줄)
+//   확정된 약속은 [취소 요청](합의 취소)도 있음. 상대가 요청하면 카드 아래 [거절]·[수락]
 //   변경 요청된 약속은 흐리게, 취소된 약속은 카드를 숨김(시스템 메시지로 안내)
 // - 교환 제안 카드: 받은 제안 아래에 [거절]·[수락]
 // - 학번 공개 카드: 약속 확정 뒤 서버가 보냄 (명세 ⭐ IDENTITY)
@@ -24,7 +28,7 @@ type Props = {
   postTitle: string;
   canAct: boolean;
   busy: boolean;
-  onAppointment: (appointment: Appointment, action: "ACCEPT" | "CHANGE" | "CANCEL") => void;
+  onAppointment: (appointment: Appointment, action: AppointmentCardAction) => void;
   onExchange: (proposal: ExchangeProposal, action: "ACCEPT" | "REJECT") => void;
 };
 
@@ -75,6 +79,7 @@ export function MessageItem({ message: m, myId, postTitle, canAct, busy, onAppoi
         <AppointmentCard
           appointment={m.appointment}
           mine={m.appointment.proposedBy === myId}
+          myId={myId}
           canAct={canAct}
           busy={busy}
           onAction={(action) => onAppointment(m.appointment!, action)}
@@ -111,15 +116,17 @@ export function MessageItem({ message: m, myId, postTitle, canAct, busy, onAppoi
 function AppointmentCard({
   appointment: a,
   mine,
+  myId,
   canAct,
   busy,
   onAction,
 }: {
   appointment: Appointment;
   mine: boolean;
+  myId: number | null;
   canAct: boolean;
   busy: boolean;
-  onAction: (action: "ACCEPT" | "CHANGE" | "CANCEL") => void;
+  onAction: (action: AppointmentCardAction) => void;
 }) {
   const c = useColors();
   if (a.status === "CANCELED") return null;
@@ -128,6 +135,9 @@ function AppointmentCard({
   const label =
     a.status === "ACCEPTED" ? "약속 확정" : old ? "변경 요청된 약속" : mine ? "약속 제안 보냄" : "약속 제안";
   const textColor = old ? c.text.tertiary : c.text.primary;
+  const cancelRequested = a.cancelRequestedBy != null;
+  const requestedByMe = cancelRequested && a.cancelRequestedBy === myId;
+  const requestedByPartner = cancelRequested && !requestedByMe;
   const lineStyle = old ? styles.strike : null;
 
   return (
@@ -143,12 +153,31 @@ function AppointmentCard({
         {a.status === "PROPOSED" && mine ? (
           <Text style={[typography.body312Regular, { color: c.text.secondary }]}>상대가 수락하면 확정돼요</Text>
         ) : null}
-        {a.status === "ACCEPTED" && canAct ? (
-          <Pressable role="button" hitSlop={8} disabled={busy} onPress={() => onAction("CANCEL")} style={styles.link}>
-            <Text style={[typography.body214Medium, styles.underline, { color: c.text.secondary }]}>약속 취소</Text>
-          </Pressable>
+        {a.status === "ACCEPTED" && requestedByMe ? (
+          <Text style={[typography.body312Regular, { color: c.text.secondary }]}>
+            취소를 요청했어요. 상대가 수락하면 취소돼요
+          </Text>
+        ) : null}
+        {a.status === "ACCEPTED" && requestedByPartner ? (
+          <Text style={[typography.body312Medium, { color: c.text.danger }]}>상대가 약속 취소를 요청했어요</Text>
+        ) : null}
+        {a.status === "ACCEPTED" && canAct && !cancelRequested ? (
+          <View style={styles.links}>
+            <Pressable role="button" hitSlop={8} disabled={busy} onPress={() => onAction("CANCEL_REQUEST")} style={styles.link}>
+              <Text style={[typography.body214Medium, styles.underline, { color: c.text.secondary }]}>취소 요청</Text>
+            </Pressable>
+            <Pressable role="button" hitSlop={8} disabled={busy} onPress={() => onAction("CANCEL")} style={styles.link}>
+              <Text style={[typography.body214Medium, styles.underline, { color: c.text.secondary }]}>약속 취소</Text>
+            </Pressable>
+          </View>
         ) : null}
       </View>
+      {a.status === "ACCEPTED" && requestedByPartner && canAct ? (
+        <View style={styles.actions}>
+          <Button size="S" variant="secondary" label="거절" disabled={busy} onPress={() => onAction("CANCEL_REJECT")} style={styles.action} />
+          <Button size="S" label="취소 수락" disabled={busy} onPress={() => onAction("CANCEL_ACCEPT")} style={styles.action} />
+        </View>
+      ) : null}
       {a.status === "PROPOSED" && !mine && canAct ? (
         <View style={styles.actions}>
           <Button size="S" variant="secondary" label="변경 요청" disabled={busy} onPress={() => onAction("CHANGE")} style={styles.action} />
@@ -235,6 +264,7 @@ const styles = StyleSheet.create({
   },
   strike: { textDecorationLine: "line-through" },
   link: { alignSelf: "flex-start", paddingTop: space.s4 },
+  links: { flexDirection: "row", gap: space.s16 },
   underline: { textDecorationLine: "underline" },
   actions: { flexDirection: "row", gap: space.s8 },
   action: { flex: 1 },
