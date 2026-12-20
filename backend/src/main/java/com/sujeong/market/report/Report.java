@@ -50,6 +50,8 @@ public class Report {
 
     private LocalDateTime resolvedAt;
 
+    private Boolean resultNotified;   // ⭐ 신고 결과 알림(REPORT_RESULT)을 보냈는지 (null = 아직)
+
     protected Report() {
     }
 
@@ -75,4 +77,10 @@ public class Report {
     public String getStatus() { return status; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getResolvedAt() { return resolvedAt; }
+
+    // 결과 알림을 보냈다고 표시. 운영자가 resolvedAt을 안 넣었으면 지금 시각으로 채움
+    public void markResultNotified() {
+        this.resultNotified = Boolean.TRUE;
+        if (this.resolvedAt == null) this.resolvedAt = LocalDateTime.now();
+    }
 }

@@ -97,6 +97,7 @@ public class PostCardMapper {
 
         card.put("status", p.getStatus());
         card.put("deadline", p.getDeadline() == null ? null : p.getDeadline().toString());   // ⭐ 처분 기한
+        card.put("aiWarningIgnored", p.isAiWarningIgnored());   // ⭐ "AI 경고 무시" 표시
         card.put("campus", p.getCampus());
         card.put("isOnline", p.isOnline());
         card.put("tags", p.getTags());

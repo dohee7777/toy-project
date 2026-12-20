@@ -75,7 +75,7 @@ public class PostController {
                                 List<String> imageUrls, String campus, Boolean isOnline,
                                 Integer placeId, Condition condition, String checkId,
                                 Sell sell, Exchange exchange, Buy buy, Rent rent,
-                                LocalDate neededDate, LocalDate deadline) {}
+                                LocalDate neededDate, LocalDate deadline, Boolean ignoreProhibited) {}
 
     // ⭐ 처분 기한: 내놓아요 글만, 오늘부터 1년 안
     static void checkDeadline(LocalDate deadline, boolean offer) {
@@ -157,7 +157,9 @@ public class PostController {
         }
 
         // 금지 품목 검사 (금지면 PROHIBITED_ITEM, AI 실패면 그냥 등록)
-        aiService.checkBeforeCreate(userId, req.checkId(), title, description);
+        // ⭐ ignoreProhibited:true면 금지로 나와도 등록하고 글에 "AI 경고 무시" 표시
+        boolean warningIgnored = aiService.checkBeforeCreate(userId, req.checkId(), title, description,
+                Boolean.TRUE.equals(req.ignoreProhibited()));
 
         checkDeadline(req.deadline(), offer);
 
@@ -265,6 +267,9 @@ public class PostController {
         List<Long> savedIds = new ArrayList<>();
         savedIds.add(postId);
         if (linkedPostId != null) savedIds.add(linkedPostId);
+        if (warningIgnored) {
+            for (Post saved : postRepository.findAllById(savedIds)) saved.setAiWarningIgnored(true);
+        }
         events.publishEvent(new PostSavedEvent(savedIds));
 
         Map<String, Object> data = new LinkedHashMap<>();
@@ -338,6 +343,7 @@ public class PostController {
         data.put("rentCount", post.getRentCount());
         data.put("neededDate", post.getNeededDate() == null ? null : post.getNeededDate().toString());
         data.put("deadline", post.getDeadline() == null ? null : post.getDeadline().toString());
+        data.put("aiWarningIgnored", post.isAiWarningIgnored());
 
         data.put("status", post.getStatus());
         data.put("createdAt", PostCardMapper.iso(post.getCreatedAt()));

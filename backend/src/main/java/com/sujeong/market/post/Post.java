@@ -84,6 +84,8 @@ public class Post {
 
     private LocalDate deadline;          // ⭐ 처분 기한 (내놓아요): 이 날까지 팔아야 함
 
+    private Boolean aiWarningIgnored;    // ⭐ AI 금지 품목 경고를 무시하고 등록한 글 (null = false)
+
     @Column(nullable = false, length = 20)
     private String status;
 
@@ -166,6 +168,8 @@ public class Post {
 
     public LocalDate getDeadline() { return deadline; }
     public void setDeadline(LocalDate deadline) { this.deadline = deadline; }
+    public boolean isAiWarningIgnored() { return Boolean.TRUE.equals(aiWarningIgnored); }
+    public void setAiWarningIgnored(boolean v) { this.aiWarningIgnored = v ? Boolean.TRUE : null; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
