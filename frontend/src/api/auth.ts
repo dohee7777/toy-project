@@ -53,7 +53,10 @@ export type AuthApi = {
   getNicknameSuggestion(): Promise<{ nickname: string }>;
   checkNickname(nickname: string): Promise<{ available: boolean }>;
   signup(body: SignupRequest): Promise<Tokens & { user: Me }>;
+  // 새 기기면 403 NEW_DEVICE_VERIFICATION_REQUIRED + 학교 메일로 코드 발송 (⭐ LG-01, BE #53. 서버 설정으로 꺼져 있을 수 있음)
   login(studentId: string, password: string, deviceId: string): Promise<LoginResponse>;
+  // 새 기기 인증 → 로그인과 같은 응답. 이전 기기는 로그아웃됨
+  verifyDeviceLogin(studentId: string, code: string, deviceId: string): Promise<LoginResponse>;
   logout(refreshToken: string): Promise<void>;
   sendResetCode(studentId: string): Promise<void>;
   verifyResetCode(studentId: string, code: string): Promise<{ resetToken: string }>;
@@ -74,6 +77,8 @@ const realAuthApi: AuthApi = {
   signup: (body) => api.post("/auth/signup", body, PUBLIC),
   login: (studentId, password, deviceId) =>
     api.post("/auth/login", { studentId, password, deviceId }, PUBLIC),
+  verifyDeviceLogin: (studentId, code, deviceId) =>
+    api.post("/auth/login/device-verify", { studentId, code, deviceId }, PUBLIC),
   logout: (refreshToken) => api.post("/auth/logout", { refreshToken }),
   sendResetCode: (studentId) => api.post("/auth/password-reset/email-code", { studentId }, PUBLIC),
   verifyResetCode: (studentId, code) =>

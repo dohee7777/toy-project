@@ -34,6 +34,8 @@ import { MenuSheet, type MenuItem } from "../components/MenuSheet";
 import {
   CAMPUS_NAME,
   CATEGORY_NAME,
+  deadlineDays,
+  deadlineLabel,
   desiredRentLabel,
   detailPrice,
   isFinished,
@@ -53,7 +55,7 @@ import { StatusSheet } from "./StatusSheet";
 // 한 화면에서 데이터로 나눔: 판매·교환 / 대여 / 나눔 / 대여 중인 판매 글 / 온라인 / 구해요 / 내 글 / 끝난 글
 // [채팅하기]·[나눔 신청하기]는 채팅방을 만들거나 열고(POST /chat-rooms) 채팅방으로 이동
 // [교환 제안]은 EX-01 바텀시트 → 보내면 채팅방으로 이동
-// 아직 없는 화면(상대 프로필)은 누르면 "준비 중" 안내
+// 작성자 줄을 누르면 PF-01 프로필(내 글이면 MY-06 내 프로필)로 이동, 처분 기한이 있으면 D-n 배지
 const BUMP_LIMIT = 5;
 // 사진 위에 떠 있는 막대라 iOS 기본 내비게이션 막대 높이(44)로 낮춤 (공통 AppBar는 56)
 const HEADER_HEIGHT = 44;
@@ -150,7 +152,7 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const like = useLike(post.id, post);
-  const otherMenu = useOtherPostMenu();
+  const otherMenu = useOtherPostMenu(() => onBack());
   const [myMenuOpen, setMyMenuOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -159,7 +161,6 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
   const [solidHeader, setSolidHeader] = useState(false);
 
   const notify = useCallback((text: string) => toast.show(text, { bottomOffset: TOAST_OFFSET }), [toast]);
-  const soon = (what: string) => notify(`${what}은 준비 중이에요`);
 
   // ---- 채팅: 이 글의 채팅방을 만들거나 열고 이동 ----
   const [opening, setOpening] = useState(false);
@@ -280,12 +281,14 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
   const rentDuration = rentDurationLabel(post);
   const desiredRent = desiredRentLabel(post);
   const conditionNote = post.condition?.note?.trim();
+  const deadline = deadlineDays(post.deadline);
 
   const infoRows: { label: string; value: string; accent?: boolean }[] = [
     { label: "카테고리", value: CATEGORY_NAME[post.category] },
     ...(showRentCount ? [{ label: "대여 이력", value: `${post.rentCount}회`, accent: true }] : []),
     ...(desiredRent ? [{ label: "희망 대여료", value: desiredRent }] : []),
     ...(rentDuration ? [{ label: "대여 기간", value: rentDuration }] : []),
+    ...(post.deadline && deadline != null ? [{ label: "처분 기한", value: `${monthDay(post.deadline)}까지` }] : []),
     ...(post.neededDate ? [{ label: "필요한 날짜", value: `${monthDay(post.neededDate)}까지` }] : []),
     ...(!post.isOnline && post.place
       ? [{ label: "거래 장소", value: `${CAMPUS_NAME[post.campus]} · ${post.place.name}` }]
@@ -316,12 +319,16 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
         </View>
 
         <View style={styles.content}>
-          {/* 작성자 줄. 별점은 후기(⭐ 후순위)가 생기면 추가. 작성자를 찾지 못하면(null) "알 수 없는 사용자"로 누를 수 없게 */}
+          {/* 작성자 줄. 작성자를 찾지 못하면(null) "알 수 없는 사용자"로 누를 수 없게 */}
           <Pressable
             role="button"
             accessibilityLabel={post.author ? `${post.author.nickname} 프로필` : "알 수 없는 사용자"}
             disabled={!post.author}
-            onPress={() => soon("프로필 보기")}
+            onPress={() => {
+              if (!post.author) return;
+              if (post.isMine) router.push("/my/profile");
+              else router.push({ pathname: "/users/[id]", params: { id: String(post.author.id) } });
+            }}
             style={({ pressed }) => [styles.seller, pressed && { opacity: 0.6 }]}
           >
             <Avatar size={40} />
@@ -348,6 +355,10 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
             ))}
             {post.isOnline ? <Badge variant="neutral" label="온라인" /> : null}
             <Badge variant="neutral" label={STATUS_LABEL[linkedRenting ? "RENTING" : post.status]} />
+            {post.aiWarningIgnored ? <Badge variant="danger" label="AI 경고 무시" /> : null}
+            {deadline != null && !isFinished(post.status) ? (
+              <Badge variant="danger" label={`처분 ${deadlineLabel(post.deadline)}`} />
+            ) : null}
           </View>
 
           <View style={styles.titleBlock}>
@@ -485,7 +496,7 @@ function Detail({ post, width, onChange, onBack }: DetailProps) {
         onClose={() => setExchangeOpen(false)}
         onSubmit={proposeExchange}
       />
-      <MenuSheet {...otherMenu.sheetProps} />
+      {otherMenu.element}
       <MenuSheet visible={myMenuOpen} onClose={() => setMyMenuOpen(false)} title={post.title} items={myMenu} />
       <StatusSheet
         visible={statusOpen}

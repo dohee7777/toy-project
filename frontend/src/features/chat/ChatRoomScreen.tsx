@@ -1,5 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -25,6 +25,8 @@ import PlusIcon from "@/assets/icons/plus.svg";
 import SendIcon from "@/assets/icons/send.svg";
 import { useAuth } from "@/auth/AuthProvider";
 import { AppBar, Badge, Button, Dialog, EmptyState, Spinner, useToast } from "@/components/ui";
+import { reviewStore } from "@/features/extras/reviewStore";
+import { useBlockUser } from "@/features/extras/useBlockUser";
 import { MenuSheet, type MenuItem } from "@/features/posts/components/MenuSheet";
 import { Thumbnail } from "@/features/posts/components/Thumbnail";
 import { monthDay, STATUS_LABEL, won } from "@/features/posts/format";
@@ -32,7 +34,7 @@ import { radius, space, typography } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
 
 import { AppointmentSheet, type AppointmentDraft } from "./components/AppointmentSheet";
-import { MessageItem } from "./components/MessageItem";
+import { MessageItem, type AppointmentCardAction } from "./components/MessageItem";
 import { dayDividerLabel, ROOM_ACTION_LABEL, roomAction, sameDay } from "./format";
 
 // CH-02 채팅방 (Figma 1:5203 외 상태별 변형 14개, 약속 취소 확인 46:6297)
@@ -44,7 +46,7 @@ const PAGE = 30;
 
 type Row = { key: string; type: "divider"; label: string } | { key: string; type: "message"; message: ChatMessage };
 
-type Confirm = "complete" | "return" | "select" | "cancel" | "leave";
+type Confirm = "complete" | "return" | "select" | "cancel" | "cancelRequest" | "leave";
 
 export function ChatRoomScreen({ id }: { id: number }) {
   const c = useColors();
@@ -67,6 +69,8 @@ export function ChatRoomScreen({ id }: { id: number }) {
   const [confirm, setConfirm] = useState<{ type: Confirm; appointment?: Appointment } | null>(null);
   const [sheet, setSheet] = useState<{ mode: "propose" | "change"; target?: Appointment } | null>(null);
   const lastRead = useRef(0);
+  // 차단하면 대화할 수 없으니 채팅 목록으로
+  const blocker = useBlockUser(() => router.replace("/chat"));
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/chat"));
 
@@ -81,6 +85,15 @@ export function ChatRoomScreen({ id }: { id: number }) {
   const reloadRoom = useCallback(() => {
     chatApi.getRoom(id).then(setRoom).catch(() => {});
   }, [id]);
+
+  // 후기 쓰기·프로필 등에서 돌아오면 방 정보를 다시 받음 (처음 열 때는 아래에서 받으니 건너뜀)
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) reloadRoom();
+      focused.current = true;
+    }, [reloadRoom]),
+  );
 
   // 버튼 동작 뒤 최신 메시지를 다시 받아 카드 상태를 맞춤 (서버가 소켓으로 보내 주지 않아도 반영되게)
   const syncLatest = useCallback(() => {
@@ -106,6 +119,17 @@ export function ChatRoomScreen({ id }: { id: number }) {
     };
   }, [id, attempt]);
 
+  const showError = useCallback(
+    (e: unknown, fallback: string) => {
+      const code = e instanceof ApiError ? e.code : null;
+      if (code === "CHAT_DISABLED") toast.show("대화할 수 없는 상대예요");
+      else if (code === "INVALID_STATE") toast.show("이미 처리됐거나 지금은 할 수 없는 요청이에요");
+      else if (code === "REVERIFY_REQUIRED") toast.show("재인증을 마치면 거래할 수 있어요");
+      else toast.show(fallback);
+    },
+    [toast],
+  );
+
   useEffect(
     () =>
       chatSocket.subscribe((e) => {
@@ -118,9 +142,16 @@ export function ChatRoomScreen({ id }: { id: number }) {
             prev.map((m) => (m.appointment?.id === e.appointment.id ? { ...m, appointment: e.appointment } : m)),
           );
           reloadRoom();
+        } else if (e.type === "EXCHANGE_PROPOSAL_UPDATE" && e.chatRoomId === id) {
+          setMessages((prev) => prev.map((m) => (m.proposal?.id === e.proposal.id ? { ...m, proposal: e.proposal } : m)));
+          reloadRoom();
+        } else if (e.type === "ERROR") {
+          // 보낸 메시지가 서버에서 거절됨 (대화 불가·정지·잘못된 내용 등). 방 상태도 바뀌었을 수 있어 다시 불러옴
+          showError(new ApiError(e.code, e.message, 0), e.message || "메시지를 보내지 못했어요");
+          reloadRoom();
         }
       }),
-    [id, merge, reloadRoom],
+    [id, merge, reloadRoom, showError],
   );
 
   // 상대 메시지를 보면 읽음 처리
@@ -157,13 +188,6 @@ export function ChatRoomScreen({ id }: { id: number }) {
     return out.reverse();
   }, [messages]);
 
-  const showError = (e: unknown, fallback: string) => {
-    const code = e instanceof ApiError ? e.code : null;
-    if (code === "CHAT_DISABLED") toast.show("대화할 수 없는 상대예요");
-    else if (code === "INVALID_STATE") toast.show("이미 처리됐거나 지금은 할 수 없는 요청이에요");
-    else if (code === "REVERIFY_REQUIRED") toast.show("재인증을 마치면 거래할 수 있어요");
-    else toast.show(fallback);
-  };
 
   // 버튼 동작 공통: 보내는 동안 다른 버튼 막고, 끝나면 방 정보·최신 메시지 다시 불러옴
   const run = async (fn: () => Promise<void>, fallback: string, done?: string) => {
@@ -208,8 +232,11 @@ export function ChatRoomScreen({ id }: { id: number }) {
     );
   }
 
-  const action = roomAction(room);
   const txId = room.transaction?.id ?? room.transactionId;
+  // 거래가 끝났거나 대여 중이면 약속 카드의 취소·수락 버튼을 숨김 (실서버 확인 12/20)
+  const tradeClosed = room.transaction != null && room.transaction.status !== "IN_PROGRESS";
+  // 후기를 쓰고 돌아오면 서버 값이 오기 전에도 [후기 쓰기]를 숨김
+  const action = roomAction(room) === "review" && reviewStore.isWritten(txId) ? null : roomAction(room);
   const isRent = !!room.post.methods?.includes("RENT");
   const priceText =
     room.post.status === "RENTING" && room.transaction?.dueDate
@@ -250,7 +277,15 @@ export function ChatRoomScreen({ id }: { id: number }) {
         setConfirm({ type: action });
         break;
       case "review":
-        toast.show("후기 쓰기는 준비 중이에요");
+        if (!txId) {
+          toast.show("거래 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요");
+          reloadRoom();
+          return;
+        }
+        router.push({
+          pathname: "/reviews/write",
+          params: { transactionId: String(txId), partner: room.partner.nickname, title: room.post.title },
+        });
         break;
     }
   };
@@ -275,6 +310,16 @@ export function ChatRoomScreen({ id }: { id: number }) {
           await run(() => chatApi.updateAppointment(a.id, { action: "CANCEL" }), "약속을 취소하지 못했어요", "약속을 취소했어요");
         }
         break;
+      case "cancelRequest":
+        if (target.appointment) {
+          const a = target.appointment;
+          await run(
+            () => chatApi.updateAppointment(a.id, { action: "CANCEL_REQUEST" }),
+            "취소를 요청하지 못했어요",
+            "취소를 요청했어요",
+          );
+        }
+        break;
       case "leave":
         try {
           await chatApi.leaveRoom(room.id);
@@ -287,13 +332,30 @@ export function ChatRoomScreen({ id }: { id: number }) {
     }
   };
 
-  const onAppointment = (a: Appointment, act: "ACCEPT" | "CHANGE" | "CANCEL") => {
-    if (act === "ACCEPT") {
-      run(() => chatApi.updateAppointment(a.id, { action: "ACCEPT" }), "약속을 수락하지 못했어요", "약속이 확정됐어요");
-    } else if (act === "CHANGE") {
-      setSheet({ mode: "change", target: a });
-    } else {
-      setConfirm({ type: "cancel", appointment: a });
+  const onAppointment = (a: Appointment, act: AppointmentCardAction) => {
+    switch (act) {
+      case "ACCEPT":
+        run(() => chatApi.updateAppointment(a.id, { action: "ACCEPT" }), "약속을 수락하지 못했어요", "약속이 확정됐어요");
+        break;
+      case "CHANGE":
+        setSheet({ mode: "change", target: a });
+        break;
+      case "CANCEL":
+        setConfirm({ type: "cancel", appointment: a });
+        break;
+      case "CANCEL_REQUEST":
+        setConfirm({ type: "cancelRequest", appointment: a });
+        break;
+      case "CANCEL_ACCEPT":
+        run(
+          () => chatApi.updateAppointment(a.id, { action: "CANCEL_ACCEPT" }),
+          "취소를 수락하지 못했어요",
+          "약속이 합의로 취소됐어요",
+        );
+        break;
+      case "CANCEL_REJECT":
+        run(() => chatApi.updateAppointment(a.id, { action: "CANCEL_REJECT" }), "취소 요청을 거절하지 못했어요");
+        break;
     }
   };
 
@@ -347,10 +409,24 @@ export function ChatRoomScreen({ id }: { id: number }) {
     }
   };
 
+  const partnerId = room.partner.id;
   const menu: MenuItem[] = [
     { label: "글 보기", onPress: openPost },
+    ...(partnerId
+      ? [
+          {
+            label: "상대 프로필",
+            onPress: () => router.push({ pathname: "/users/[id]", params: { id: String(partnerId) } }),
+          },
+          { label: "차단하기", onPress: () => blocker.ask({ id: partnerId, nickname: room.partner.nickname }) },
+          {
+            label: "신고하기",
+            danger: true,
+            onPress: () => router.push({ pathname: "/report", params: { type: "USER", id: String(partnerId) } }),
+          },
+        ]
+      : []),
     { label: "채팅방 나가기", danger: true, onPress: () => setConfirm({ type: "leave" }) },
-    { label: "신고하기", danger: true, onPress: () => toast.show("신고 기능은 준비 중이에요") },
   ];
 
   const confirmText: Record<Confirm, { title: string; body?: string; ok: string; cancel: string; danger?: boolean }> = {
@@ -367,7 +443,19 @@ export function ChatRoomScreen({ id }: { id: number }) {
       ok: "선택",
       cancel: "취소",
     },
-    cancel: { title: "약속을 취소할까요?", body: "상대에게 약속 취소 알림이 가요", ok: "약속 취소", cancel: "닫기", danger: true },
+    cancel: {
+      title: "약속을 바로 취소할까요?",
+      body: "상대에게 약속 취소 알림이 가고\n내 취소 횟수에 남아요",
+      ok: "약속 취소",
+      cancel: "닫기",
+      danger: true,
+    },
+    cancelRequest: {
+      title: "약속 취소를 요청할까요?",
+      body: "상대가 수락하면 취소되고\n서로 취소 횟수에 남지 않아요",
+      ok: "취소 요청",
+      cancel: "닫기",
+    },
     leave: {
       title: "채팅방을 나갈까요?",
       body: "대화 내용이 내 목록에서 사라져요\n상대 화면에는 그대로 남아요",
@@ -443,7 +531,7 @@ export function ChatRoomScreen({ id }: { id: number }) {
               message={item.message}
               myId={myId}
               postTitle={room.post.title}
-              canAct={room.canSend}
+              canAct={room.canSend && !tradeClosed}
               busy={busy}
               onAppointment={onAppointment}
               onExchange={onExchange}
@@ -520,6 +608,7 @@ export function ChatRoomScreen({ id }: { id: number }) {
       </View>
 
       <MenuSheet visible={menuOpen} onClose={() => setMenuOpen(false)} title={room.post.title} items={menu} />
+      {blocker.dialog}
       {dialog ? (
         <Dialog
           visible

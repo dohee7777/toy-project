@@ -23,9 +23,11 @@ type Props = {
   verify: (code: string) => Promise<void>;
   // 오류 문구 아래에 붙는 내용 (재인증의 "메일을 받을 수 없나요?" 등)
   footer?: ReactNode;
+  // 위 제목 (새 기기 로그인 인증은 다른 문구)
+  headline?: string;
 };
 
-export function VerifyCodeForm({ studentId, resend, verify, footer }: Props) {
+export function VerifyCodeForm({ studentId, resend, verify, footer, headline }: Props) {
   const c = useColors();
   const toast = useToast();
 
@@ -78,7 +80,7 @@ export function VerifyCodeForm({ studentId, resend, verify, footer }: Props) {
 
   return (
     <AuthFormLayout
-      headline={"메일로 받은 인증 코드를\n입력해 주세요"}
+      headline={headline ?? "메일로 받은 인증 코드를\n입력해 주세요"}
       cta={
         expired
           ? { label: "인증 코드 다시 받기", onPress: onResend }

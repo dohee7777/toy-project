@@ -2,12 +2,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { ApiError } from "@/api/client";
+import { extrasApi } from "@/api/extras";
 import type { Direction, PostSort } from "@/api/posts";
 import { useAuth } from "@/auth/AuthProvider";
+import BellIcon from "@/assets/icons/bell.svg";
 import DownIcon from "@/assets/icons/down.svg";
 import SearchIcon from "@/assets/icons/search.svg";
-import { EmptyState, Spinner, TabRow } from "@/components/ui";
-import { MenuSheet } from "@/features/posts/components/MenuSheet";
+import { EmptyState, Spinner, TabRow, useToast } from "@/components/ui";
 import { PostListItem } from "@/features/posts/components/PostListItem";
 import { SkeletonCard } from "@/features/posts/components/Skeleton";
 import { useOtherPostMenu } from "@/features/posts/useOtherPostMenu";
@@ -38,10 +40,11 @@ const TABS = [
   { value: "REQUEST", label: "구해요" },
 ] as const;
 
-// 명세 sort 값은 latest·price(낮은 순)만 있음. 가격 높은 순·처분 기한 임박순(⭐)은 서버 값이 정해지면 추가
+// 명세 sort 값: latest·price(낮은 순)·deadline(⭐ 처분 기한 임박순, 기한 없는 글은 뒤)
 const SORTS = [
   { value: "latest", label: "최신순" },
   { value: "price", label: "가격 낮은 순" },
+  { value: "deadline", label: "처분 기한 임박순" },
 ] as const;
 
 function applyPreset(f: Filters, preset?: Preset): Filters {
@@ -67,6 +70,7 @@ export function SearchResultsScreen() {
   const list = usePostList(toPostQuery(filters, { direction, campus, sort, q }));
   const menu = useOtherPostMenu();
   const { user } = useAuth();
+  const toast = useToast();
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/search"));
 
@@ -80,8 +84,42 @@ export function SearchResultsScreen() {
   const writeRequest = () =>
     router.push({ pathname: "/posts/write", params: { direction: "REQUEST", tags: q } });
 
+  // ⭐ 이 키워드 알림 받기 (POST /keywords). 이미 있거나 10개가 넘으면 안내
+  const [keywordAdded, setKeywordAdded] = useState<string | null>(null);
+  const addKeyword = async () => {
+    const k = q.trim();
+    if (!k || keywordAdded === k) return;
+    try {
+      await extrasApi.addKeyword(k);
+      setKeywordAdded(k);
+      toast.show(`'${k}' 키워드 알림을 켰어요`);
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : null;
+      if (code === "ALREADY_EXISTS") {
+        setKeywordAdded(k);
+        toast.show("이미 알림 받는 키워드예요");
+      } else if (code === "INVALID_STATE") toast.show("키워드는 10개까지 등록할 수 있어요");
+      else toast.show("키워드를 등록하지 못했어요. 잠시 후 다시 시도해 주세요");
+    }
+  };
+
   const header = (
     <View style={styles.sortRow}>
+      {q.trim() ? (
+        <Pressable
+          role="button"
+          accessibilityLabel="이 키워드 알림 받기"
+          hitSlop={8}
+          disabled={keywordAdded === q.trim()}
+          onPress={addKeyword}
+          style={[styles.sortButton, styles.keyword]}
+        >
+          <BellIcon width={16} height={16} color={c.icon.brand} />
+          <Text numberOfLines={1} style={[typography.body312Bold, styles.shrink, { color: c.text.onSecondary }]}>
+            {keywordAdded === q.trim() ? "키워드 알림 받는 중" : "이 키워드 알림 받기"}
+          </Text>
+        </Pressable>
+      ) : null}
       <Pressable
         role="button"
         accessibilityLabel={`정렬: ${SORTS.find((s) => s.value === sort)?.label}`}
@@ -193,7 +231,7 @@ export function SearchResultsScreen() {
         value={sort}
         onChange={searchStore.setSort}
       />
-      <MenuSheet {...menu.sheetProps} />
+      {menu.element}
     </View>
   );
 }
@@ -201,7 +239,9 @@ export function SearchResultsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   tabs: { paddingHorizontal: space.s24, paddingTop: space.s8 },
-  sortRow: { flexDirection: "row", justifyContent: "flex-end", paddingBottom: space.s12 },
+  sortRow: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", paddingBottom: space.s12 },
+  keyword: { flex: 1, minWidth: 0 },
+  shrink: { flexShrink: 1 },
   sortButton: { flexDirection: "row", alignItems: "center", gap: space.s2 },
   listContent: { flexGrow: 1, paddingHorizontal: space.s24, paddingTop: space.s12, paddingBottom: space.s24 },
   gap: { height: space.s20 },

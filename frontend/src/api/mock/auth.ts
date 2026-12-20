@@ -6,6 +6,7 @@
 // - 이미 쓰는 닉네임 예시: 수정이
 // - 계정 상태 확인용 학번 (비밀번호 모두 test1234, mock/account.ts 참고)
 //   20220001 재인증 기간 / 20220002 이용 제한(미인증) / 20220003 이용 정지 / 20200001 재인증 기간 + 학교 메일 정지(코드 발송 실패)
+//   20220004 새 기기 로그인 인증(⭐ LG-01): 처음 로그인하면 NEW_DEVICE_VERIFICATION_REQUIRED → 코드 123456
 
 import type { AuthApi, Campus, Department, Me, VerifyStatus } from "../auth";
 import { ApiError } from "../client";
@@ -23,6 +24,8 @@ type Account = {
   suspension?: { reason: string; until: string } | null;
   // 학교 메일이 정지돼 재인증 코드를 보낼 수 없는 계정 (졸업생)
   mailBlocked?: boolean;
+  // 새 기기 인증을 받아야 하는 계정 (인증한 기기 id)
+  knownDevice?: string | null;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -57,6 +60,13 @@ const accounts = new Map<string, Account>([
     },
   ],
 ]);
+accounts.set("20220004", {
+  password: "test1234",
+  nickname: "새기기수정",
+  departments: ["CSE"],
+  campus: "SUJEONG",
+  knownDevice: "other-device",
+});
 const takenNicknames = new Set(["수정이"]);
 const codeSentAt = new Map<string, number>();
 
@@ -193,12 +203,26 @@ export const mockAuthApi: AuthApi = {
     return { ...issueTokens(studentId), user: toMe(studentId) };
   },
 
-  async login(studentId, password) {
+  async login(studentId, password, deviceId) {
     await wait();
     const account = accounts.get(studentId);
     if (!account || account.password !== password) {
       fail("LOGIN_FAILED", "학번 또는 비밀번호가 맞지 않아요", 401);
     }
+    if (account.knownDevice !== undefined && account.knownDevice !== deviceId) {
+      codeSentAt.set(studentId, Date.now());
+      fail("NEW_DEVICE_VERIFICATION_REQUIRED", "새 기기에서 로그인했어요. 학교 메일로 보낸 코드를 입력해 주세요", 403);
+    }
+    currentStudentId = studentId;
+    const user = toMe(studentId);
+    return { ...issueTokens(studentId), user, verifyStatus: user.verifyStatus };
+  },
+
+  async verifyDeviceLogin(studentId, code, deviceId) {
+    await wait();
+    checkCode(studentId, code);
+    const account = accounts.get(studentId);
+    if (account) account.knownDevice = deviceId;
     currentStudentId = studentId;
     const user = toMe(studentId);
     return { ...issueTokens(studentId), user, verifyStatus: user.verifyStatus };

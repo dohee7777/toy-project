@@ -13,7 +13,6 @@ import { PostListItem } from "@/features/posts/components/PostListItem";
 import { SkeletonCard } from "@/features/posts/components/Skeleton";
 import { applyPatches, usePostPatches } from "@/features/posts/postStore";
 import { useOtherPostMenu } from "@/features/posts/useOtherPostMenu";
-import { MenuSheet } from "@/features/posts/components/MenuSheet";
 import { space } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
 
@@ -168,7 +167,7 @@ function PostListLayout({
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
         contentContainerStyle={styles.list}
       />
-      <MenuSheet {...otherMenu.sheetProps} />
+      {otherMenu.element}
     </SafeAreaView>
   );
 }

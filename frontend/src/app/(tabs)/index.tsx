@@ -1,9 +1,10 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { Campus } from "@/api/auth";
+import { chatSocket } from "@/api/chatSocket";
 import { postsApi } from "@/api/posts";
 import BellIcon from "@/assets/icons/bell.svg";
 import DownIcon from "@/assets/icons/down.svg";
@@ -11,6 +12,7 @@ import InfoIcon from "@/assets/icons/info.svg";
 import { useAuth } from "@/auth/AuthProvider";
 import { EmptyState, SectionHeader, Segmented, Spinner } from "@/components/ui";
 import { RestrictedHome } from "@/features/account/RestrictedHome";
+import { HomeSections } from "@/features/extras/HomeSections";
 import { CompactPostRow } from "@/features/posts/components/CompactPostRow";
 import { RecentPostCard } from "@/features/posts/components/RecentPostCard";
 import { SkeletonCard, SkeletonRow } from "@/features/posts/components/Skeleton";
@@ -23,7 +25,7 @@ import { useColors } from "@/theme/useColors";
 
 // HM-01 홈 (Figma 1:2599, 불러오는 중 1:2723, 글 없음 1:2924, 재인증 기간 1:2959, 캠퍼스 선택 1:3085)
 // [캠퍼스 ▾] + 알림 종(새 알림 빨간 점) → (재인증 배너) → 나눔·대여 3줄 → 최신 글 무한 스크롤
-// 처분 임박 Top 5·키워드 알림은 명세 ⭐ 후순위라 서버 API가 열리면 추가
+// 처분 임박 Top 5·키워드 알림(⭐)은 features/extras/HomeSections.tsx
 type Share = "giveaway" | "rent";
 
 const SHARE_TABS = [
@@ -53,12 +55,16 @@ function HomeScreen() {
   const [share, setShare] = useState<Share>("giveaway");
   const [campusOpen, setCampusOpen] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const campusQuery = campus ?? undefined;
   const giveaway = usePostList({ campus: campusQuery, giveawayOnly: true, hideDone: true, size: 3 });
   const rent = usePostList({ campus: campusQuery, methods: ["RENT"], direction: "OFFER", hideDone: true, size: 3 });
   const latest = usePostList({ campus: campusQuery });
   const shareList = share === "giveaway" ? giveaway : rent;
+
+  // 새 알림이 오면 종 빨간 점을 바로 켬
+  useEffect(() => chatSocket.subscribe((e) => e.type === "NOTIFICATION" && setUnread((n) => n + 1)), []);
 
   useFocusEffect(
     useCallback(() => {
@@ -77,6 +83,7 @@ function HomeScreen() {
     giveaway.refresh();
     rent.refresh();
     latest.refresh();
+    setRefreshKey((k) => k + 1);
   };
 
   const header = (
@@ -115,6 +122,13 @@ function HomeScreen() {
           <Text style={[typography.body312Bold, { color: c.text.onSecondary }]}>인증하기</Text>
         </Pressable>
       ) : null}
+
+      <HomeSections
+        campus={campus}
+        refreshKey={refreshKey}
+        onOpen={openPost}
+        onKeywords={() => router.push("/my/keywords")}
+      />
 
       <View style={styles.section}>
         <SectionHeader

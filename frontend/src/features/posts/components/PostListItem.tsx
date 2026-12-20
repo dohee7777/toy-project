@@ -10,7 +10,7 @@ import { radius, space, typography } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
 
 import { useLike } from "../postStore";
-import { campusLabel, postedAgo, priceLabel, rentPeriodLabel, STATUS_LABEL } from "../format";
+import { campusLabel, deadlineLabel, postedAgo, priceLabel, rentPeriodLabel, STATUS_LABEL } from "../format";
 import { Thumbnail } from "./Thumbnail";
 
 // HM-03 검색 결과 글 카드 (Figma "Product card" 검색 1:853)
@@ -25,6 +25,7 @@ export function PostListItem({ post, onPress, onMorePress }: Props) {
   const Heart = like.isLiked ? HeartFilledIcon : HeartIcon;
   const rent = rentPeriodLabel(post);
   const isRentOffer = post.direction === "OFFER" && post.methods.includes("RENT");
+  const deadline = post.status === "ON_SALE" || post.status === "AVAILABLE" ? deadlineLabel(post.deadline) : null;
 
   // 웹에서 버튼 안에 버튼을 둘 수 없어서 카드 본문·⋮·찜을 서로 형제로 둠
   return (
@@ -50,7 +51,12 @@ export function PostListItem({ post, onPress, onMorePress }: Props) {
               {campusLabel(post)} · {postedAgo(post)}
             </Text>
           </View>
-          <Text style={[typography.title16Bold, { color: c.text.primary }]}>{priceLabel(post)}</Text>
+          <View style={styles.priceRow}>
+            <Text style={[typography.title16Bold, { color: c.text.primary }]}>{priceLabel(post)}</Text>
+            {deadline ? (
+              <Text style={[typography.body312Bold, { color: c.text.danger }]}>처분 {deadline}</Text>
+            ) : null}
+          </View>
           {isRentOffer && rent ? (
             <View style={styles.rent}>
               <CalendarIcon width={16} height={16} color={c.icon.brand} />
@@ -113,6 +119,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     maxWidth: 120,
   },
+  priceRow: { flexDirection: "row", alignItems: "center", gap: space.s6 },
   rent: { flexDirection: "row", alignItems: "center", gap: space.s4 },
   counts: {
     position: "absolute",

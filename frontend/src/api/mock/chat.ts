@@ -524,15 +524,27 @@ export const mockChatApi: ChatApi = {
         content: [r.room.partner.nickname, r.room.partner.departmentBadge, r.partner.admission].filter(Boolean).join(" · "),
         appointment: null,
       });
-    } else if (body.action === "CANCEL") {
-      const canceled = { ...current, status: "CANCELED" as const, canceledBy: MY_ID };
+    } else if (body.action === "CANCEL" || body.action === "CANCEL_ACCEPT") {
+      const by = body.action === "CANCEL" ? MY_ID : (current.cancelRequestedBy ?? MY_ID);
+      const canceled = { ...current, status: "CANCELED" as const, canceledBy: by, cancelRequestedBy: null };
       setAppointment(r, canceled);
       r.room.appointment = null;
       r.room.partner.admissionLabel = null;
       r.room.post.status = availableStatus(r);
       r.txStatus = null;
       r.room.transactionId = null;
-      system(r, "약속이 취소됐어요");
+      system(r, body.action === "CANCEL" ? "약속이 취소됐어요" : "약속이 합의로 취소됐어요");
+    } else if (body.action === "CANCEL_REQUEST") {
+      // 목업: 상대 응답 없이 요청 중 상태로 둠
+      const next = { ...current, cancelRequestedBy: MY_ID };
+      setAppointment(r, next);
+      r.room.appointment = next;
+      system(r, "약속 취소를 요청했어요");
+    } else if (body.action === "CANCEL_REJECT") {
+      const next = { ...current, cancelRequestedBy: null };
+      setAppointment(r, next);
+      r.room.appointment = next;
+      system(r, "약속 취소 요청이 거절됐어요. 약속은 그대로예요");
     } else {
       setAppointment(r, { ...current, status: "CHANGE_REQUESTED" });
       const { items } = await mockPostsApi.getPlaces();

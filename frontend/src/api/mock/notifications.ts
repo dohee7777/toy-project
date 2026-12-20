@@ -28,6 +28,8 @@ let items: AppNotification[] = [
   { id: 12, type: "KEYWORD", title: '찾던 "공학용 계산기" 글이 올라왔어요', content: null, targetType: "POST", targetId: 106, isRead: false, createdAt: todayAgo(10 * MIN) },
   { id: 11, type: "APPOINTMENT", title: "수정이C님이 약속을 제안했어요", content: null, targetType: "CHAT_ROOM", targetId: 3, isRead: false, createdAt: todayAgo(HOUR) },
   { id: 10, type: "DEADLINE", title: '"자취 의자" 처분 기한이 2일 남았어요', content: null, targetType: "POST", targetId: 127, isRead: true, createdAt: todayAgo(3 * HOUR) },
+  { id: 14, type: "REPORT_RESULT", title: "신고한 내용의 처리가 끝났어요", content: "운영 원칙에 따라 조치했어요", targetType: "REPORT", targetId: 1, isRead: true, createdAt: daysAgo(1) },
+  { id: 13, type: "STATUS", title: "수정이A님이 후기를 남겼어요", content: null, targetType: "REVIEW", targetId: null, isRead: true, createdAt: daysAgo(1) },
   { id: 9, type: "RETURN_DUE", title: '빌린 "학사모" 반납일이 내일이에요', content: null, targetType: "TRANSACTION", targetId: 301, isRead: true, createdAt: daysAgo(1) },
   { id: 8, type: "EXCHANGE", title: "수정이B님이 교환을 제안했어요", content: null, targetType: "CHAT_ROOM", targetId: 2, isRead: true, createdAt: daysAgo(1) },
   { id: 7, type: "MATCH", title: "구해요 글과 맞는 물건이 올라왔어요", content: null, targetType: "POST", targetId: 121, isRead: true, createdAt: daysAgo(2) },
@@ -61,5 +63,9 @@ export const mockNotificationsApi: NotificationsApi = {
     await wait(100);
     items = items.map((n) => ({ ...n, isRead: true }));
     return null;
+  },
+
+  async registerPushToken() {
+    return { registered: true };
   },
 };

@@ -116,3 +116,19 @@ export function statusOptions(d: PostDetail): PostStatus[] {
 }
 
 export const isFinished = (s: PostStatus) => s === "SOLD" || s === "DONE" || s === "CLOSED";
+
+// ⭐ 처분 기한까지 남은 날 (오늘 0, 내일 1). 기한이 없거나 지났으면 null
+export function deadlineDays(deadline: string | null | undefined, now = new Date()) {
+  if (!deadline) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const [y, m, d] = deadline.split("-").map(Number);
+  const days = Math.round((new Date(y, m - 1, d).getTime() - today) / (24 * 60 * 60 * 1000));
+  return days < 0 ? null : days;
+}
+
+// "D-3", 당일은 "D-Day"
+export function deadlineLabel(deadline: string | null | undefined) {
+  const n = deadlineDays(deadline);
+  if (n == null) return null;
+  return n === 0 ? "D-Day" : `D-${n}`;
+}

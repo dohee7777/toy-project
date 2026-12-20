@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -9,6 +9,7 @@ import AlertIcon from "@/assets/icons/alert.svg";
 import SwapIcon from "@/assets/icons/swap.svg";
 import { useAuth } from "@/auth/AuthProvider";
 import { AppBar, Chip, Dialog, EmptyState, SearchBar, Spinner, TabRow, useToast } from "@/components/ui";
+import { reviewStore } from "@/features/extras/reviewStore";
 import { SkeletonCard } from "@/features/posts/components/Skeleton";
 import { radius, space, typography } from "@/theme/theme";
 import { useColors } from "@/theme/useColors";
@@ -56,13 +57,24 @@ export function TransactionsScreen({ initialTab = "BUY" }: { initialTab?: Transa
   );
 
   const limited = user?.verifyStatus === "UNVERIFIED";
-  // 졸업 계정(AU-03)은 글 상세로 가지 않음. 반납 확인은 가능(BE 답변 12/18), 후기는 안내만
+  // 졸업 계정(AU-03)은 글 상세로 가지 않음. 반납 확인·후기 쓰기는 가능 (BE 답변 12/18)
   const graduated = user?.verifyStatus === "GRADUATED";
+
+  // 후기를 쓰고 돌아오면 그 거래의 [후기 쓰기]를 숨김
+  const { update } = list;
+  useFocusEffect(
+    useCallback(() => {
+      update((items) => items.map((x) => (reviewStore.isWritten(x.id) ? { ...x, reviewWritten: true } : x)));
+    }, [update]),
+  );
 
   const onAction = (t: Transaction, action: TransactionAction) => {
     if (action === "return") setReturning(t);
-    else if (graduated) toast.show("졸업 계정은 거래 내역만 볼 수 있어요");
-    else toast.show("후기 쓰기는 준비 중이에요");
+    else
+      router.push({
+        pathname: "/reviews/write",
+        params: { transactionId: String(t.id), partner: t.partner?.nickname ?? "", title: t.post.title },
+      });
   };
 
   const confirmReturn = async () => {

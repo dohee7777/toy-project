@@ -1,7 +1,6 @@
 // 마이 API (노션 API 명세서 2장 MY-05·MY-07, 4장 MY-01·PF-01, 8장 알림·마이)
 // 목업 스위치(src/api/mockFlags.ts)가 my 이면 서버 대신 src/api/mock/my.ts 사용
-// - 내 정보·프로필 수정·내 글 관리·찜 목록·상대 프로필·상대 글 목록: BE be/likes-profile 브랜치에 구현됨 (머지 전)
-// - 거래 내역·반납 확인·알림 설정·탈퇴·문의하기: 서버에 아직 없음 → 명세 기준으로 작성
+// - 전부 서버에 열림 (거래 내역·반납·탈퇴 경고 BE #39, 알림 설정 BE #41)
 //   (받은 후기 수 reviewCount 는 BE 추가 예정(PR #33), 없으면 0)
 
 import type { Campus, VerifyStatus } from "./auth";
@@ -85,6 +84,7 @@ export type Transaction = {
   dueDate: string | null;
   returnedAt: string | null;
   dDay: number | null;
+  reviewWritten?: boolean; // 내가 후기를 썼는지 (BE #42)
 };
 
 export type TransactionsQuery = {
@@ -127,7 +127,12 @@ const realMyApi: MyApi = {
   getMyPosts: ({ status, ...rest }) =>
     api.get("/users/me/posts", { ...rest, status: status?.length ? status.join(",") : undefined }),
   getLikes: (cursor) => api.get("/users/me/likes", { cursor }),
-  getTransactions: (query) => api.get("/users/me/transactions", query),
+  // 글이 삭제되면 post 가 null 로 옴 → 빈 값으로 채움 (post.id 는 BE에 추가 요청함)
+  getTransactions: (query) =>
+    api.get<Page<Transaction>>("/users/me/transactions", query).then((p) => ({
+      ...p,
+      items: p.items.map((t) => ({ ...t, post: t.post ?? { title: "삭제된 글", thumbnailUrl: null, price: null } })),
+    })),
   confirmReturn: (id) => api.post(`/transactions/${id}/return`),
   getNotificationSettings: () => api.get("/users/me/notification-settings"),
   updateNotificationSettings: (body) => api.patch("/users/me/notification-settings", body),

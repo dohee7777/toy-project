@@ -1,19 +1,26 @@
 // 채팅 실시간 연결 (노션 API 명세서 6장 WebSocket: 순수 WebSocket, JSON)
 // - 주소: EXPO_PUBLIC_WS_URL 이 있으면 그 값, 없으면 EXPO_PUBLIC_API_URL 에서 만듦
 //   https://(주소)/api → wss://(주소)/ws/chat?token={accessToken}
-// - 화면이 구독하는 동안만 연결을 열고, 끊기면 3초 뒤 다시 연결. 구독이 없으면 닫음
+// - 구독이 하나라도 있으면 연결을 열고, 끊기면 3초 뒤 다시 연결. 구독이 없으면 닫음
+//   로그인 뒤 탭 화면((tabs)/_layout)이 계속 구독하고 있어서 채팅 화면 밖에서도 알림(NOTIFICATION)을 받음
 // - 목업 모드에서는 연결하지 않고 src/api/mock/chat.ts 의 이벤트를 그대로 받음
 
 import { isMock } from "./mockFlags";
-import type { Appointment, ChatMessage } from "./chat";
+import type { Appointment, ChatMessage, ExchangeProposal } from "./chat";
 import { chatApi } from "./chat";
 import { getAccessToken } from "./client";
 import { mockChatEvents } from "./mock/chat";
+import type { AppNotification } from "./notifications";
 
 export type ChatEvent =
   | { type: "MESSAGE"; message: ChatMessage }
   | { type: "READ_ACK"; chatRoomId: number; lastMessageId: number }
-  | { type: "APPOINTMENT_UPDATE"; chatRoomId: number; appointment: Appointment };
+  | { type: "APPOINTMENT_UPDATE"; chatRoomId: number; appointment: Appointment }
+  | { type: "EXCHANGE_PROPOSAL_UPDATE"; chatRoomId: number; proposal: ExchangeProposal }
+  // 새 알림 (종 빨간 점)
+  | { type: "NOTIFICATION"; notification: AppNotification }
+  // 보낸 SEND·READ 가 실패하면 보낸 사람에게만 옴. code 는 REST 오류 코드와 같음
+  | { type: "ERROR"; code: string; message: string };
 
 type Listener = (event: ChatEvent) => void;
 
