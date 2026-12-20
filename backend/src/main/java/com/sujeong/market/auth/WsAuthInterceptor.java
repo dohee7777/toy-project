@@ -35,8 +35,10 @@ public class WsAuthInterceptor implements HandshakeInterceptor {
         }
 
         Long userId;
+        java.util.Date issuedAt;
         try {
             userId = jwtProvider.parse(token, "access");
+            issuedAt = jwtProvider.issuedAt(token);
         } catch (Exception e) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;
@@ -44,7 +46,7 @@ public class WsAuthInterceptor implements HandshakeInterceptor {
 
         // 탈퇴한 계정은 연결 불가 (REST와 같음)
         User user = userRepository.findById(userId).orElse(null);
-        if (user == null || "WITHDRAWN".equals(user.getVerifyStatus())) {
+        if (user == null || "WITHDRAWN".equals(user.getVerifyStatus()) || !user.acceptsTokenIssuedAt(issuedAt)) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;
         }

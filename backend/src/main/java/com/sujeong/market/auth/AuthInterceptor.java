@@ -32,8 +32,10 @@ public class AuthInterceptor implements HandlerInterceptor {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "로그인이 필요해요.");
         }
         Long userId;
+        java.util.Date issuedAt;
         try {
             userId = jwtProvider.parse(header.substring(7), "access");
+            issuedAt = jwtProvider.issuedAt(header.substring(7));
         } catch (Exception e) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "로그인이 만료됐어요.");
         }
@@ -42,6 +44,10 @@ public class AuthInterceptor implements HandlerInterceptor {
         User user = userRepository.findById(userId).orElse(null);
         if (user == null || "WITHDRAWN".equals(user.getVerifyStatus())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다시 로그인해 주세요.");
+        }
+        // ⭐ 다른 기기에서 새 기기 인증을 해서 이 기기는 로그아웃됨
+        if (!user.acceptsTokenIssuedAt(issuedAt)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "다른 기기에서 로그인해서 로그아웃됐어요.");
         }
 
         request.setAttribute(USER_ID, userId);
