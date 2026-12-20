@@ -20,4 +20,7 @@ public interface PostLikeRepository extends JpaRepository<PostLike, Long> {
 
     // 글을 지울 때 그 글의 찜 기록도 같이 지우기
     void deleteByPostId(Long postId);
+
+    // 탈퇴할 때 내 찜 기록 지우기
+    void deleteByUserId(Long userId);
 }

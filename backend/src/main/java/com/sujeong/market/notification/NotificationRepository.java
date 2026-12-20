@@ -13,6 +13,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     long countByUserIdAndReadFalse(Long userId);
 
+    // 탈퇴할 때 내 알림 지우기
+    void deleteByUserId(Long userId);
+
     // 같은 알림을 두 번 보내지 않으려고 확인
     boolean existsByUserIdAndTypeAndTargetIdAndCreatedAtAfter(Long userId, String type, Long targetId,
                                                                LocalDateTime after);
