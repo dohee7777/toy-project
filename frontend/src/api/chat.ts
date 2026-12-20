@@ -61,8 +61,8 @@ export type ChatRoomSummary = {
   lastMessage: string | null;
   lastMessageAt: string | null;
   unreadCount: number;
-  // 확정된 약속만. place 는 장소 이름
-  appointment: { date: string; time: string; place: string; dDay: number } | null;
+  // 확정된 약속만 (명세 CH-01: place 는 {id, name})
+  appointment: { date: string; time: string; place: { id: number; name: string }; dDay: number } | null;
 };
 
 // 채팅방 정보 (GET /chat-rooms/{id})

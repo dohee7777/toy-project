@@ -331,7 +331,7 @@ function toSummary(r: Room): ChatRoomSummary {
     lastMessage: last ? preview(last) : null,
     lastMessageAt: last?.sentAt ?? null,
     unreadCount: r.unread,
-    appointment: a && a.status === "ACCEPTED" ? { date: a.date, time: a.time, place: a.place.name, dDay: dDay(a.date) } : null,
+    appointment: a && a.status === "ACCEPTED" ? { date: a.date, time: a.time, place: a.place, dDay: dDay(a.date) } : null,
   };
 }
 

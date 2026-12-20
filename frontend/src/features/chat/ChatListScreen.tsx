@@ -231,7 +231,7 @@ function RoomCard({ room, onPress }: { room: ChatRoomSummary; onPress: () => voi
           <View style={styles.line}>
             <PinIcon width={16} height={16} color={c.icon.secondary} />
             <Text numberOfLines={1} style={[typography.body312Regular, styles.grow, { color: c.text.secondary }]}>
-              {a.place}
+              {a.place.name}
             </Text>
           </View>
         </View>
