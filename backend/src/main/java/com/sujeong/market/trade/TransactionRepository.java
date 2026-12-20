@@ -12,5 +12,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     List<Transaction> findByPostIdAndStatus(Long postId, String status);
 
+    boolean existsByOfferedPostIdAndStatus(Long offeredPostId, String status);
+
+    List<Transaction> findByOfferedPostIdAndStatus(Long offeredPostId, String status);
+
     List<Transaction> findBySellerIdOrPartnerIdOrderByIdDesc(Long sellerId, Long partnerId);
 }

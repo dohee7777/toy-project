@@ -41,6 +41,8 @@ public class Transaction {
     @Column(nullable = false)
     private boolean partnerCompleted = false;
 
+    private Long offeredPostId;          // 교환: 제안한 사람이 내놓은 글 (기타 물건이면 null)
+
     private LocalDate dueDate;           // 대여 반납 예정일
     private LocalDateTime completedAt;
     private LocalDateTime returnedAt;
@@ -68,6 +70,7 @@ public class Transaction {
     public String getStatus() { return status; }
     public boolean isSellerCompleted() { return sellerCompleted; }
     public boolean isPartnerCompleted() { return partnerCompleted; }
+    public Long getOfferedPostId() { return offeredPostId; }
     public LocalDate getDueDate() { return dueDate; }
     public LocalDateTime getCompletedAt() { return completedAt; }
     public LocalDateTime getReturnedAt() { return returnedAt; }
@@ -78,6 +81,12 @@ public class Transaction {
     }
 
     public void cancel() { this.status = "CANCELED"; }
+
+    // 교환 거래로 바꿈 (교환 제안이 수락된 방)
+    public void toExchange(Long offeredPostId) {
+        this.kind = "EXCHANGE";
+        this.offeredPostId = offeredPostId;
+    }
 
     // 거래 완료 버튼 (2차에서 사용)
     public void markCompletedBy(Long userId) {

@@ -38,16 +38,19 @@ public class TransactionService {
     private final ChatRoomRepository roomRepository;
     private final ChatMessageRepository messageRepository;
     private final ChatMessageMapper mapper;
+    private final TradePosts tradePosts;
 
     public TransactionService(TransactionRepository txRepository, PostRepository postRepository,
                               UserRepository userRepository, ChatRoomRepository roomRepository,
-                              ChatMessageRepository messageRepository, ChatMessageMapper mapper) {
+                              ChatMessageRepository messageRepository, ChatMessageMapper mapper,
+                              TradePosts tradePosts) {
         this.txRepository = txRepository;
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
         this.mapper = mapper;
+        this.tradePosts = tradePosts;
     }
 
     public record Outgoing(List<Long> receivers, Map<String, Object> payload) {}
@@ -80,12 +83,13 @@ public class TransactionService {
                 tx.complete();
                 if (post != null) post.setStatus(offer ? "SOLD" : "DONE");
             }
-            // 같은 글의 다른 진행 중 거래는 취소
-            if (post != null) {
-                for (Transaction other : txRepository.findByPostIdAndStatus(post.getId(), "IN_PROGRESS")) {
-                    if (!other.getId().equals(tx.getId())) other.cancel();
-                }
-            }
+            // 교환이면 제안한 사람이 내놓은 글도 판매 완료
+            Post offered = tx.getOfferedPostId() == null ? null
+                    : postRepository.findById(tx.getOfferedPostId()).orElse(null);
+            if (offered != null) offered.setStatus("SOLD");
+            // 같은 글의 다른 진행 중 거래는 취소 (교환이면 두 글 모두)
+            cancelOthers(tx, post);
+            cancelOthers(tx, offered);
             user(tx.getSellerId()).increaseCompletedCount();
             user(tx.getPartnerId()).increaseCompletedCount();
             if (room != null) events.add(system(room, "거래가 완료됐어요."));
@@ -250,6 +254,18 @@ public class TransactionService {
     }
 
     // ================= 도우미 =================
+    // 이 글로 진행 중인 다른 거래를 취소하고, 그 거래에 묶여 있던 글은 원래 상태로
+    private void cancelOthers(Transaction done, Post post) {
+        if (post == null) return;
+        List<Transaction> others = new ArrayList<>(txRepository.findByPostIdAndStatus(post.getId(), "IN_PROGRESS"));
+        others.addAll(txRepository.findByOfferedPostIdAndStatus(post.getId(), "IN_PROGRESS"));
+        for (Transaction other : others) {
+            if (other.getId().equals(done.getId()) || !"IN_PROGRESS".equals(other.getStatus())) continue;
+            other.cancel();
+            tradePosts.release(other);
+        }
+    }
+
     // 취소된 거래, 아무도 완료를 안 누른 온라인 상품 거래는 내역·숫자·탈퇴 경고에서 뺌
     private static boolean visible(Transaction t, Post post) {
         if ("CANCELED".equals(t.getStatus())) return false;

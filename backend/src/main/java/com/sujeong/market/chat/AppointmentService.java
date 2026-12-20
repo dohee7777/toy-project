@@ -6,6 +6,7 @@ import com.sujeong.market.freetime.FreeTimeRepository;
 import com.sujeong.market.meta.MetaController;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostRepository;
+import com.sujeong.market.trade.TradePosts;
 import com.sujeong.market.trade.Transaction;
 import com.sujeong.market.trade.TransactionRepository;
 import com.sujeong.market.user.User;
@@ -40,12 +41,15 @@ public class AppointmentService {
     private final UserRepository userRepository;
     private final FreeTimeRepository freeTimeRepository;
     private final ChatMessageMapper mapper;
+    private final ExchangeProposalRepository proposalRepository;
+    private final TradePosts tradePosts;
 
     public AppointmentService(ChatRoomRepository roomRepository, ChatMessageRepository messageRepository,
                               AppointmentRepository appointmentRepository,
                               TransactionRepository transactionRepository, PostRepository postRepository,
                               UserRepository userRepository, FreeTimeRepository freeTimeRepository,
-                              ChatMessageMapper mapper) {
+                              ChatMessageMapper mapper, ExchangeProposalRepository proposalRepository,
+                              TradePosts tradePosts) {
         this.roomRepository = roomRepository;
         this.messageRepository = messageRepository;
         this.appointmentRepository = appointmentRepository;
@@ -54,6 +58,8 @@ public class AppointmentService {
         this.userRepository = userRepository;
         this.freeTimeRepository = freeTimeRepository;
         this.mapper = mapper;
+        this.proposalRepository = proposalRepository;
+        this.tradePosts = tradePosts;
     }
 
     // 실시간으로 보낼 것: 받을 사람 + 내용
@@ -140,8 +146,24 @@ public class AppointmentService {
                 checkPartner(room, userId);
                 Post post = tradablePost(room);
 
+                if (activeTx(room) == null) {
+                    Transaction tx = newTx(room, post);
+                    // 교환 제안이 수락된 방이면 교환 거래. 제안한 사람이 내놓은 글도 같이 예약 중
+                    ExchangeProposal ex = proposalRepository.findByChatRoomIdOrderByIdDesc(room.getId()).stream()
+                            .filter(x -> "ACCEPTED".equals(x.getStatus())).findFirst().orElse(null);
+                    if (ex != null) {
+                        if (ex.getOfferedPostId() != null) {
+                            Post offered = postRepository.findById(ex.getOfferedPostId()).orElse(null);
+                            if (offered == null || !"ON_SALE".equals(offered.getStatus())) {
+                                throw conflict("교환하기로 한 물건이 이미 거래 중이거나 삭제됐어요.");
+                            }
+                            offered.setStatus("RESERVED");
+                        }
+                        tx.toExchange(ex.getOfferedPostId());
+                    }
+                    transactionRepository.save(tx);
+                }
                 a.accept();
-                if (activeTx(room) == null) transactionRepository.save(newTx(room, post));
                 if (OPEN_STATUSES.contains(post.getStatus())) post.setStatus("RESERVED");
 
                 events.add(update(room, a, userId));
@@ -167,11 +189,11 @@ public class AppointmentService {
                 if (!a.isActive()) throw conflict("취소할 수 있는 약속이 아니에요.");
                 a.cancel(userId);
 
-                // 확정된 거래가 있었으면: 거래 취소, 글 상태 복귀, 취소한 사람 cancelCount +1
+                // 확정된 거래가 있었으면: 거래 취소, 글 상태 복귀(교환이면 두 글 모두), 취소한 사람 cancelCount +1
                 Transaction tx = activeTx(room);
                 if (tx != null) {
                     tx.cancel();
-                    postRepository.findById(tx.getPostId()).ifPresent(this::restoreIfFree);
+                    tradePosts.release(tx);
                     user(userId).increaseCancelCount();
                 }
 
@@ -240,19 +262,6 @@ public class AppointmentService {
             return "EXCHANGE";
         }
         return m.contains("BUY") ? "SELL" : "RENT";
-    }
-
-    // 예약 중인 글을 원래 상태로 (그 글에 진행 중인 다른 거래가 없을 때만)
-    private void restoreIfFree(Post p) {
-        if (!"RESERVED".equals(p.getStatus())) return;
-        if (transactionRepository.existsByPostIdAndStatus(p.getId(), "IN_PROGRESS")) return;
-        if ("REQUEST".equals(p.getDirection())) {
-            p.setStatus("OPEN");
-        } else if (p.getMethods().size() == 1 && p.getMethods().contains("RENT")) {
-            p.setStatus("AVAILABLE");
-        } else {
-            p.setStatus("ON_SALE");
-        }
     }
 
     private Post tradablePost(ChatRoom room) {

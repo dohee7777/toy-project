@@ -26,6 +26,8 @@ public class ChatMessage {
 
     private Long appointmentId;   // 약속 카드(APPOINTMENT)일 때만
 
+    private Long exchangeProposalId;   // 교환 제안 카드(EXCHANGE_PROPOSAL)일 때만
+
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -44,11 +46,19 @@ public class ChatMessage {
         this.appointmentId = appointmentId;
     }
 
+    // 교환 제안 카드. content는 제안할 때 쓴 메시지(없으면 null)
+    public static ChatMessage proposalCard(Long chatRoomId, Long senderId, String content, Long proposalId) {
+        ChatMessage m = new ChatMessage(chatRoomId, senderId, "EXCHANGE_PROPOSAL", content, null);
+        m.exchangeProposalId = proposalId;
+        return m;
+    }
+
     public Long getId() { return id; }
     public Long getChatRoomId() { return chatRoomId; }
     public Long getSenderId() { return senderId; }
     public String getKind() { return kind; }
     public String getContent() { return content; }
     public Long getAppointmentId() { return appointmentId; }
+    public Long getExchangeProposalId() { return exchangeProposalId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }
