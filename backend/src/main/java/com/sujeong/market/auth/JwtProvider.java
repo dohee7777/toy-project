@@ -3,6 +3,9 @@ package com.sujeong.market.auth;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
@@ -12,12 +15,24 @@ import java.util.Date;
 @Component
 public class JwtProvider {
 
-    // 개발용 비밀 키 (32자 이상). 실제 배포 전에 설정 파일로 옮길 것
-    private static final String SECRET = "dev-only-secret-key-change-me-0123456789";
+    private static final Logger log = LoggerFactory.getLogger(JwtProvider.class);
+    // 설정이 없을 때만 쓰는 개발용 키. 실제 키는 application-local.properties(깃에 안 올라감)의 jwt.secret
+    private static final String DEV_SECRET = "dev-only-secret-key-change-me-0123456789";
     private static final long ACCESS_MS = 1000L * 60 * 30;            // 30분
     private static final long REFRESH_MS = 1000L * 60 * 60 * 24 * 14; // 14일
 
-    private final SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+    private final SecretKey key;
+
+    public JwtProvider(@Value("${jwt.secret:}") String secret) {
+        if (secret == null || secret.isBlank()) {
+            log.warn("jwt.secret 설정이 없어서 개발용 키를 씀. 배포 전에 application-local.properties에 jwt.secret을 넣을 것");
+            secret = DEV_SECRET;
+        }
+        if (secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("jwt.secret은 32바이트(영문 32자) 이상이어야 해요.");
+        }
+        this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    }
 
     public String createAccessToken(Long userId) {
         return create(userId, "access", ACCESS_MS);

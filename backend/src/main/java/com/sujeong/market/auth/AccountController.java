@@ -2,6 +2,10 @@ package com.sujeong.market.auth;
 
 import com.sujeong.market.common.ApiException;
 import com.sujeong.market.common.ApiResponse;
+import com.sujeong.market.freetime.FreeTimeRepository;
+import com.sujeong.market.notification.NotificationRepository;
+import com.sujeong.market.notification.NotificationSettingRepository;
+import com.sujeong.market.post.PostLikeRepository;
 import com.sujeong.market.post.Post;
 import com.sujeong.market.post.PostRepository;
 import com.sujeong.market.trade.TransactionService;
@@ -31,12 +35,22 @@ public class AccountController {
     private final UserRepository userRepository;
     private final PostRepository postRepository;
     private final TransactionService transactionService;
+    private final FreeTimeRepository freeTimeRepository;
+    private final PostLikeRepository likeRepository;
+    private final NotificationRepository notificationRepository;
+    private final NotificationSettingRepository notificationSettingRepository;
 
     public AccountController(UserRepository userRepository, PostRepository postRepository,
-                             TransactionService transactionService) {
+                             TransactionService transactionService, FreeTimeRepository freeTimeRepository,
+                             PostLikeRepository likeRepository, NotificationRepository notificationRepository,
+                             NotificationSettingRepository notificationSettingRepository) {
         this.userRepository = userRepository;
         this.postRepository = postRepository;
         this.transactionService = transactionService;
+        this.freeTimeRepository = freeTimeRepository;
+        this.likeRepository = likeRepository;
+        this.notificationRepository = notificationRepository;
+        this.notificationSettingRepository = notificationSettingRepository;
     }
 
     // ================= 졸업했어요 =================
@@ -74,6 +88,15 @@ public class AccountController {
         }
         user.changeVerifyStatus("WITHDRAWN");
         closeActivePosts(user.getId());
+
+        // 개인정보 정리: 본인만 쓰던 정보는 지움
+        // (거래·후기·채팅·신고 기록은 상대방 기록이기도 해서 남기고, 상대 화면에는 "탈퇴" 상태로 보임)
+        user.changeProfileImageUrl(null);
+        user.changeBio(null);
+        freeTimeRepository.deleteByUserId(user.getId());
+        likeRepository.deleteByUserId(user.getId());
+        notificationRepository.deleteByUserId(user.getId());
+        notificationSettingRepository.findById(user.getId()).ifPresent(notificationSettingRepository::delete);
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("withdrawn", true);

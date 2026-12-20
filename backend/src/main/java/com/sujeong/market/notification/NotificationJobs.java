@@ -164,6 +164,8 @@ public class NotificationJobs {
 
     // ================= 재인증 (끌 수 없음) =================
     // 기간 시작(그 달에 한 번) / 마감 7일 전·전날 / 기간이 지나 이용 제한(다음 날)
+    // 상태도 같이 바꿈: 기간 중 안 한 사람 NORMAL → REVERIFY_REQUIRED, 기간이 끝나도 안 했으면 → UNVERIFIED
+    // (재인증하면 ReverifyController가 NORMAL로 되돌림)
     public void reverify(LocalDate today) {
         LocalDate yesterday = today.minusDays(1);
         for (User u : userRepository.findAll()) {
@@ -172,6 +174,10 @@ public class NotificationJobs {
 
             if (reverifyPolicy.isPeriod(u, today)) {
                 if (reverifiedSince(u, today.withDayOfMonth(1))) continue;
+                if ("NORMAL".equals(s)) {
+                    u.changeVerifyStatus("REVERIFY_REQUIRED");
+                    userRepository.save(u);
+                }
                 LocalDate due = reverifyPolicy.dueDate(u, today);
                 String startTitle = "재인증 기간이 시작됐어요";
                 if (!notificationRepository.existsByUserIdAndTitleAndCreatedAtAfter(
@@ -185,6 +191,10 @@ public class NotificationJobs {
                             "기간이 지나면 글쓰기·채팅·거래가 제한돼요", "REVERIFY", null, today);
                 }
             } else if (reverifyPolicy.isPeriod(u, yesterday) && !reverifiedSince(u, yesterday.withDayOfMonth(1))) {
+                if (!"UNVERIFIED".equals(s)) {
+                    u.changeVerifyStatus("UNVERIFIED");
+                    userRepository.save(u);
+                }
                 send(u.getId(), "REVERIFY", "재인증 기간이 지나 이용이 제한됐어요",
                         "재인증하면 바로 다시 쓸 수 있어요", "REVERIFY", null, today);
             }
@@ -199,8 +209,11 @@ public class NotificationJobs {
         notificationService.notify(userId, type, title, content, targetType, targetId);
     }
 
+    // 그 날짜 이후에 학교 메일 인증을 했는지 (가입할 때 한 인증도 포함)
     private static boolean reverifiedSince(User u, LocalDate from) {
-        return u.getReverifiedAt() != null && !u.getReverifiedAt().toLocalDate().isBefore(from);
+        boolean reverified = u.getReverifiedAt() != null && !u.getReverifiedAt().toLocalDate().isBefore(from);
+        boolean joined = u.getCreatedAt() != null && !u.getCreatedAt().toLocalDate().isBefore(from);
+        return reverified || joined;
     }
 
     // 반납 장소: 그 방의 확정된 약속 장소, 없으면 글의 거래 장소

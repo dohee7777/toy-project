@@ -1,3 +1,10 @@
 # 이 파일을 복사해서 application-local.properties 로 이름을 바꾸고 값을 채우세요.
 # application-local.properties 는 git에 올라가지 않아요.
 spring.datasource.password=여기에_MySQL_sujeong_계정_비밀번호
+
+# 로그인 토큰 비밀키 (영문·숫자 32자 이상, 아무 문자열). 없으면 개발용 키를 씀 → 배포 전엔 꼭 넣기
+# 만들기: 터미널에서 openssl rand -base64 48
+jwt.secret=
+
+# (배포할 때) 웹에서 API·WebSocket을 부를 수 있는 주소. 쉼표로 구분. 없으면 전부 허용(*)
+# app.allowed-origins=https://example.com

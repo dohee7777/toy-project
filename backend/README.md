@@ -48,9 +48,12 @@ DB 주소와 MySQL 아이디는 `application.properties`에 들어 있음. 내 M
 
 ```properties
 spring.datasource.password=<내 MySQL 비밀번호>
+jwt.secret=<영문·숫자 32자 이상 아무 문자열>
 ```
 
-`application.properties`가 이 파일을 자동으로 불러옴(`spring.config.import`).
+- `application.properties`가 이 파일을 자동으로 불러옴(`spring.config.import`). 예시는 `application-local.properties.example`
+- `jwt.secret`: 로그인 토큰 비밀키. 비워 두면 개발용 키를 쓰고 서버 로그에 경고가 뜸. 배포 전엔 꼭 넣기 (`openssl rand -base64 48`로 만들면 편함). 키를 바꾸면 기존 로그인은 모두 풀림
+- `app.allowed-origins`(선택): 웹에서 API·WebSocket을 부를 수 있는 주소, 쉼표로 구분. 비워 두면 전부 허용(`*`). 폰 앱은 상관없음
 
 ### 4. 서버 켜기
 
@@ -95,6 +98,13 @@ curl http://localhost:8080/api/health
 | 매일 오전 9시 | 반납일 하루 전(빌린 사람), 반납일 지남(양쪽), 새 학기 시간표(개강 7일 전), 재인증 시작·마감 7일 전·전날·이용 제한 |
 
 - 개강일은 설정 `notification.semester-starts`(쉼표로 구분, 기본 `2027-03-02,2027-09-01`). 학기마다 바꿈
+- 재인증 상태도 매일 오전 9시에 바뀜: 기간 중 아직 안 한 사람 `NORMAL` → `REVERIFY_REQUIRED`, 기간이 끝나도 안 했으면 → `UNVERIFIED`(글쓰기·채팅·거래 제한). 재인증하면 `NORMAL`. 기간 안에 가입한 사람은 가입 때 인증한 걸로 침
+
+## 개인정보
+
+- 다른 사람에게는 학번 대신 입학 연도("25학번")만 보임. 전체 학번은 `/users/me`(본인)에서만
+- 탈퇴하면: 상태 `WITHDRAWN`, 진행 중 글 마감, 프로필 사진·소개·공강 시간표·찜·알림·알림 설정 삭제. 거래·후기·채팅·신고 기록은 상대방 기록이기도 해서 남김
+- 비밀번호는 BCrypt로만 저장. 비밀번호·키는 `application-local.properties`·`ai/.env`에만 두고 깃에 올리지 않음
 - 알림 문구는 개발 전달 문서 '알림 목록' 기준
 
 ## AI 서버 (시간표 캡처 인식 등)
@@ -200,8 +210,6 @@ PR이 이어져 있어서 순서대로 머지함 (머지 후 브랜치 삭제하
 ## 알려진 TODO
 
 - 이메일 실제 발송(현재는 개발용 고정 코드). 붙일 때 `EMAIL_SEND_FAILED`(502) 추가
-- 재인증 마감 후 자동 상태 전환
-- 배포 전 CORS·WebSocket 허용 주소 좁히기
-- JWT 비밀키를 설정 파일로 분리
+- 배포할 때 `app.allowed-origins`에 실제 웹 주소 넣기, `jwt.secret` 넣기
 - 신고 처리 상태 변경·정지 해제는 지금 DB에서 직접 함 (관리자 화면 없음)
 
