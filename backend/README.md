@@ -53,6 +53,7 @@ jwt.secret=<영문·숫자 32자 이상 아무 문자열>
 
 - `application.properties`가 이 파일을 자동으로 불러옴(`spring.config.import`). 예시는 `application-local.properties.example`
 - `jwt.secret`: 로그인 토큰 비밀키. 비워 두면 개발용 키를 쓰고 서버 로그에 경고가 뜸. 배포 전엔 꼭 넣기 (`openssl rand -base64 48`로 만들면 편함). 키를 바꾸면 기존 로그인은 모두 풀림
+- `kakao.rest-api-key`(선택): 카카오 책 검색 키. 넣으면 ISBN 검색에 정가까지 나옴. 비워 두면 Google Books를 씀(키 필요 없음, 정가는 없는 경우가 많음)
 - `app.allowed-origins`(선택): 웹에서 API·WebSocket을 부를 수 있는 주소, 쉼표로 구분. 비워 두면 전부 허용(`*`). 폰 앱은 상관없음
 
 ### 4. 서버 켜기
@@ -172,6 +173,9 @@ ngrok http 8080
 | `notification` | 알림 목록·읽음·설정, 시간에 맞춰 보내는 알림(스케줄러) |
 | `review` | 후기 쓰기·받은 후기 |
 | `report` | 신고하기·내 신고 결과·자동 이용 정지 |
+| `block` | ⭐ 차단 |
+| `keyword` | ⭐ 키워드 알림 |
+| `book` | ⭐ 책 정보 자동 입력 (ISBN·제목 검색) |
 | `common` | 공통 응답(`ApiResponse`)·예외(`ApiException`, `GlobalExceptionHandler`) |
 
 ## 구현 현황
@@ -189,13 +193,18 @@ ngrok http 8080
 | 교환 제안, 알림(목록·읽음·설정·날짜 알림) | 완료 |
 | ⭐ 후기, ⭐ 신고(3명 신고 시 자동 7일 정지) | 완료 |
 | 매칭 알림(MATCH), 글 상세 연결 대여 글 반납 예정일·작성자 후기 정보 | 완료 |
-| ⭐ 차단, 키워드 알림, 처분 기한, 신원 공개 카드, 합의 취소, 푸시 알림 | 예정 |
+| 개인정보·보안 정리(탈퇴 시 삭제, 재인증 상태 자동 전환, 비밀키·허용 주소 설정) | 완료 |
+| ⭐ 처분 기한(처분 임박 Top 5·기한 알림), 키워드 알림, 차단 | 완료 |
+| ⭐ 합의 취소, 신원 공개 카드 | 완료 |
+| ⭐ 책 정보 자동 입력 (ISBN·제목 검색) | 완료 |
+| ⭐ 푸시 알림, 새 기기 로그인 인증 | 예정 |
+| 위험 문구 감지 | 안 함 (개발 전달 문서 기준) |
 
 ## PR 머지 순서
 
 PR이 이어져 있어서 순서대로 머지함 (머지 후 브랜치 삭제하면 다음 PR 기준이 자동으로 `main`이 됨).
 
-`be/chat-ws` → `be/appointment` → `be/exchange` → `be/notification` → `be/review` → `be/notification-text` → `be/report`(README 포함) → `be/match`
+`be/chat-ws` → `be/appointment` → `be/exchange` → `be/notification` → `be/review` → `be/notification-text` → `be/report`(README 포함) → `be/match` → `be/cleanup` → `be/star-features` → `be/appointment-extras`
 
 `be/ai-connect`(#37)는 main에 머지됨. 마지막 `be/match`는 main을 합친 상태라 신고 PR 다음에 머지.
 
