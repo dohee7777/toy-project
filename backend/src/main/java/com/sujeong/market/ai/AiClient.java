@@ -23,7 +23,7 @@ import java.util.Map;
 public class AiClient {
 
     private static final Duration ANALYZE_TIMEOUT = Duration.ofSeconds(20);  // AI 쪽 Gemini 타임아웃 15초
-    private static final Duration EMBED_TIMEOUT = Duration.ofSeconds(15);    // 첫 모델 로딩 약 12초
+    private static final Duration EMBED_TIMEOUT = Duration.ofSeconds(20);    // 첫 모델 로딩 약 12초 (서버 켤 때 미리 한 번 부름)
 
     private final RestClient analyzeClient;
     private final RestClient embedClient;
