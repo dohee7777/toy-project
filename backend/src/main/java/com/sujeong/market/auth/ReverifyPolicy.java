@@ -4,8 +4,6 @@ import com.sujeong.market.user.User;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.Month;
 import java.time.YearMonth;
 import java.time.ZoneId;
 
@@ -20,17 +18,11 @@ public class ReverifyPolicy {
     }
 
     // 오늘이 이 사용자의 재인증 대상 기간인지
+    // 팀 결정(3번안): 졸업학번 이상(학번상 4학년 이상)만 매년 4월·10월 두 번. 나머지는 정기 재인증 없음
     public boolean isPeriod(User user, LocalDate today) {
         int month = today.getMonthValue();
-        boolean senior = isSenior(user, today);
-
-        if (month == 4) {
-            // 4학년 이상이 같은 해 3월에 재인증했으면 4월은 면제
-            if (senior && reverifiedInMarch(user, today.getYear())) return false;
-            return true;
-        }
-        if (month == 3 || month == 9) {
-            return senior;
+        if (month == 4 || month == 10) {
+            return isSenior(user, today);
         }
         return false;
     }
@@ -53,10 +45,5 @@ public class ReverifyPolicy {
         } catch (NumberFormatException | IndexOutOfBoundsException e) {
             return false;
         }
-    }
-
-    private boolean reverifiedInMarch(User user, int year) {
-        LocalDateTime t = user.getReverifiedAt();
-        return t != null && t.getYear() == year && t.getMonth() == Month.MARCH;
     }
 }
