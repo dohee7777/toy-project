@@ -29,7 +29,7 @@ export function MenuSheet({ visible, onClose, title, items }: Props) {
             role="button"
             onPress={() => {
               onClose();
-              item.onPress();
+              setTimeout(item.onPress, 400);
             }}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: c.bg.subtle }]}
           >
