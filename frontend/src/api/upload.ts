@@ -24,15 +24,35 @@ async function uploadOne(image: LocalImage): Promise<string> {
   form.append("file", { uri: image.uri, type, name } as unknown as Blob);
   form.append("upload_preset", UPLOAD_PRESET);
 
-  let res: Response;
+  // fetch(expo/fetch)는 RN 방식 파일 { uri, type, name } 을 못 보내서(Unsupported FormDataPart) XMLHttpRequest 로 올림
+  let res: { status: number; body: string };
   try {
-    res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, { method: "POST", body: form });
+    res = await postForm(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, form);
   } catch {
     throw new ApiError("UPLOAD_FAILED", "사진을 올리지 못했어요.", 0);
   }
-  const json = (await res.json().catch(() => null)) as { secure_url?: string } | null;
-  if (!res.ok || !json?.secure_url) throw new ApiError("UPLOAD_FAILED", "사진을 올리지 못했어요.", res.status);
+  let json: { secure_url?: string } | null = null;
+  try {
+    json = JSON.parse(res.body) as { secure_url?: string };
+  } catch {
+    json = null;
+  }
+  if (res.status < 200 || res.status >= 300 || !json?.secure_url) {
+    throw new ApiError("UPLOAD_FAILED", "사진을 올리지 못했어요.", res.status);
+  }
   return json.secure_url;
+}
+
+function postForm(url: string, form: FormData): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.timeout = 60000;
+    xhr.onload = () => resolve({ status: xhr.status, body: xhr.responseText });
+    xhr.onerror = () => reject(new Error("network"));
+    xhr.ontimeout = () => reject(new Error("timeout"));
+    xhr.send(form);
+  });
 }
 
 // 순서를 유지한 채 한꺼번에 올림. 하나라도 실패하면 전체 실패(작성 내용은 화면에 그대로 남음)
